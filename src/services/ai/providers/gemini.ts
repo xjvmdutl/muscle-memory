@@ -18,14 +18,18 @@ export async function callGemini(
   config: AIProviderConfig,
   req: AICompletionRequest
 ): Promise<AICompletionResponse> {
-  if (!config.apiKey.trim()) {
+  const cleanKey = config.apiKey
+    .replace(/^Bearer\s+/i, '')
+    .replace(/[\s"'`]/g, '');
+
+  if (!cleanKey) {
     throw new Error('Gemini API 키가 입력되지 않았습니다. 설정에서 키를 입력해주세요.');
   }
 
   const model = config.model.trim() || 'gemini-2.5-flash';
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
-  )}:generateContent?key=${encodeURIComponent(config.apiKey.trim())}`;
+  )}:generateContent`;
 
   const contents: GeminiContent[] = [];
 
@@ -73,7 +77,10 @@ export async function callGemini(
 
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': cleanKey,
+    },
     body: JSON.stringify(body),
   });
 
@@ -85,9 +92,12 @@ export async function callGemini(
   };
 
   if (!response.ok) {
-    throw new Error(
-      `Gemini API 오류 (${response.status}): ${data.error?.message || '요청 처리에 실패했습니다.'}`
-    );
+    const rawMsg = data.error?.message || '요청 처리에 실패했습니다.';
+    const isInvalidKey = /api key not valid|invalid api key/i.test(rawMsg);
+    const keyHint = isInvalidKey
+      ? `\n(입력된 키 앞 6자리: "${cleanKey.slice(0, 6)}...", 길이 ${cleanKey.length}자 — Google AI Studio의 "AIza..." 키인지, 리퍼러 제한이 없는지 확인해주세요!)`
+      : '';
+    throw new Error(`Gemini API 오류 (${response.status}): ${rawMsg}${keyHint}`);
   }
 
   const text =

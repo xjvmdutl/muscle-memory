@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -98,6 +99,9 @@ export const SettingsScreen: React.FC = () => {
   } = useApp();
 
   const [showAdvancedAI, setShowAdvancedAI] = useState(aiConfig.provider !== 'gemini');
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [customModelMode, setCustomModelMode] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
 
@@ -119,6 +123,7 @@ export const SettingsScreen: React.FC = () => {
   );
 
   const handleSelectProvider = async (provider: AIProviderId) => {
+    setCustomModelMode(false);
     await updateAIConfig({
       provider,
       model: DEFAULT_MODELS[provider],
@@ -126,11 +131,43 @@ export const SettingsScreen: React.FC = () => {
     setTestResult(null);
   };
 
-  const handleSaveKey = async (apiKey: string) => {
-    const trimmed = apiKey.trim();
+  const currentModelOption = useMemo(
+    () =>
+      MODEL_OPTIONS[aiConfig.provider].find((m) => m.id === aiConfig.model),
+    [aiConfig.provider, aiConfig.model]
+  );
+
+  const handleSaveKey = async (rawKey: string) => {
+    const cleaned = rawKey
+      .replace(/^Bearer\s+/i, '')
+      .replace(/[\s"'`]/g, '');
+
+    let nextProvider = aiConfig.provider;
+    let nextModel = aiConfig.model;
+    let nextCustomUrl = aiConfig.customBaseUrl;
+
+    // Auto-detect provider from API key prefix so users never mismatch provider & key
+    if (cleaned.startsWith('AIza')) {
+      nextProvider = 'gemini';
+      if (aiConfig.provider !== 'gemini') nextModel = DEFAULT_MODELS.gemini;
+    } else if (cleaned.startsWith('sk-ant-')) {
+      nextProvider = 'anthropic';
+      if (aiConfig.provider !== 'anthropic') nextModel = DEFAULT_MODELS.anthropic;
+    } else if (cleaned.startsWith('sk-or-')) {
+      nextProvider = 'custom';
+      nextCustomUrl = 'https://openrouter.ai/api/v1/chat/completions';
+      if (aiConfig.provider !== 'custom') nextModel = 'google/gemini-2.5-flash';
+    } else if (cleaned.startsWith('sk-')) {
+      nextProvider = 'openai';
+      if (aiConfig.provider !== 'openai') nextModel = DEFAULT_MODELS.openai;
+    }
+
     await updateAIConfig({
-      apiKey: trimmed,
-      demoMode: trimmed ? false : aiConfig.demoMode,
+      apiKey: cleaned,
+      provider: nextProvider,
+      model: nextModel,
+      customBaseUrl: nextCustomUrl,
+      demoMode: cleaned ? false : aiConfig.demoMode,
     });
   };
 
@@ -273,24 +310,39 @@ export const SettingsScreen: React.FC = () => {
             ? '에이전트 인증 토큰 (로컬 Ollama는 비워도 됨)'
             : `${aiConfig.provider.toUpperCase()} API 키 붙여넣기`}
         </Text>
-        <TextInput
-          value={aiConfig.apiKey}
-          onChangeText={handleSaveKey}
-          placeholder={
-            aiConfig.provider === 'gemini'
-              ? 'AIza... 로 시작하는 구글 무료 키 붙여넣기'
-              : aiConfig.provider === 'openai'
-                ? 'sk-...'
-                : aiConfig.provider === 'anthropic'
-                  ? 'sk-ant-...'
-                  : 'Bearer 토큰 (선택)'
-          }
-          placeholderTextColor={colors.textMuted}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={styles.input}
-        />
+        <View style={styles.keyInputRow}>
+          <TextInput
+            value={aiConfig.apiKey}
+            onChangeText={handleSaveKey}
+            placeholder={
+              aiConfig.provider === 'gemini'
+                ? 'AIza... 로 시작하는 구글 무료 키 붙여넣기'
+                : aiConfig.provider === 'openai'
+                  ? 'sk-...'
+                  : aiConfig.provider === 'anthropic'
+                    ? 'sk-ant-...'
+                    : 'Bearer 토큰 (선택)'
+            }
+            placeholderTextColor={colors.textMuted}
+            secureTextEntry={!showApiKey}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="off"
+            textContentType="none"
+            style={[styles.input, { flex: 1 }]}
+          />
+          <Pressable
+            onPress={() => setShowApiKey((v) => !v)}
+            style={styles.eyeBtn}
+          >
+            <Text style={styles.eyeBtnText}>{showApiKey ? '숨김' : '보기'}</Text>
+          </Pressable>
+        </View>
+        {aiConfig.apiKey ? (
+          <Text style={styles.keyStatusText}>
+            감지된 프로바이더: {aiConfig.provider.toUpperCase()} · 앞자리 "{aiConfig.apiKey.slice(0, 6)}..." ({aiConfig.apiKey.length}자)
+          </Text>
+        ) : null}
 
         <View style={styles.switchRow}>
           <View style={{ flex: 1 }}>
@@ -375,44 +427,34 @@ export const SettingsScreen: React.FC = () => {
             </View>
 
             <Text style={[styles.label, { marginTop: spacing.md }]}>모델 선택</Text>
-            <View style={styles.modelList}>
-              {MODEL_OPTIONS[aiConfig.provider].map((m) => {
-                const active = aiConfig.model === m.id;
-                return (
-                  <Pressable
-                    key={m.id}
-                    onPress={() => updateAIConfig({ model: m.id })}
-                    style={[styles.modelCard, active && styles.modelCardActive]}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={[
-                          styles.modelTitle,
-                          active && { color: colors.primary },
-                        ]}
-                      >
-                        {m.label}
-                      </Text>
-                      <Text style={styles.modelDesc}>{m.desc}</Text>
-                    </View>
-                    <Text style={styles.modelCheck}>{active ? '✓' : ''}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <Pressable
+              onPress={() => setModelPickerOpen(true)}
+              style={styles.selectBox}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.selectValue}>
+                  {currentModelOption ? currentModelOption.label : aiConfig.model || '모델을 선택하세요'}
+                </Text>
+                <Text style={styles.selectSub}>
+                  {currentModelOption
+                    ? currentModelOption.desc
+                    : '직접 입력된 커스텀 모델'}
+                </Text>
+              </View>
+              <Text style={styles.selectChevron}>▼</Text>
+            </Pressable>
 
-            <Text style={[styles.label, { marginTop: spacing.sm }]}>
-              모델 ID 직접 입력 (선택사항)
-            </Text>
-            <TextInput
-              value={aiConfig.model}
-              onChangeText={(model) => updateAIConfig({ model })}
-              placeholder={DEFAULT_MODELS[aiConfig.provider]}
-              placeholderTextColor={colors.textMuted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.input}
-            />
+            {customModelMode ? (
+              <TextInput
+                value={aiConfig.model}
+                onChangeText={(model) => updateAIConfig({ model })}
+                placeholder={DEFAULT_MODELS[aiConfig.provider]}
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={[styles.input, { marginTop: spacing.sm }]}
+              />
+            ) : null}
 
             {aiConfig.provider === 'custom' ? (
               <>
@@ -771,6 +813,83 @@ export const SettingsScreen: React.FC = () => {
           style={{ marginTop: spacing.md }}
         />
       </Card>
+
+      {/* Model Select Box Modal */}
+      <Modal
+        visible={modelPickerOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setModelPickerOpen(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setModelPickerOpen(false)}
+        >
+          <Pressable style={styles.modalSheet} onPress={() => {}}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {aiConfig.provider.toUpperCase()} 모델 선택
+              </Text>
+              <Pressable onPress={() => setModelPickerOpen(false)}>
+                <Text style={styles.modalClose}>닫기</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.modelList}>
+              {MODEL_OPTIONS[aiConfig.provider].map((m) => {
+                const active = !customModelMode && aiConfig.model === m.id;
+                return (
+                  <Pressable
+                    key={m.id}
+                    onPress={() => {
+                      setCustomModelMode(false);
+                      updateAIConfig({ model: m.id });
+                      setModelPickerOpen(false);
+                    }}
+                    style={[styles.modelCard, active && styles.modelCardActive]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.modelTitle,
+                          active && { color: colors.primary },
+                        ]}
+                      >
+                        {m.label}
+                      </Text>
+                      <Text style={styles.modelDesc}>{m.desc}</Text>
+                    </View>
+                    <Text style={styles.modelCheck}>{active ? '✓' : ''}</Text>
+                  </Pressable>
+                );
+              })}
+
+              <Pressable
+                onPress={() => {
+                  setCustomModelMode(true);
+                  setModelPickerOpen(false);
+                }}
+                style={[styles.modelCard, customModelMode && styles.modelCardActive]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[
+                      styles.modelTitle,
+                      customModelMode && { color: colors.primary },
+                    ]}
+                  >
+                    ✏️ 모델 ID 직접 입력
+                  </Text>
+                  <Text style={styles.modelDesc}>
+                    목록에 없는 최신/커스텀 모델 ID를 직접 지정
+                  </Text>
+                </View>
+                <Text style={styles.modelCheck}>{customModelMode ? '✓' : ''}</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </ScrollView>
   );
 };
@@ -797,6 +916,17 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 13,
   },
+  keyInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  eyeBtn: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+    borderRadius: radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  eyeBtnText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
+  keyStatusText: { color: colors.textMuted, fontSize: 11, marginTop: 6 },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -830,6 +960,41 @@ const styles = StyleSheet.create({
   },
   providerName: { color: colors.text, fontSize: 13, fontWeight: '800' },
   providerBadge: { color: colors.textMuted, fontSize: 10, marginTop: 2 },
+  selectBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    borderWidth: 1.2,
+    borderColor: colors.primary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 11,
+  },
+  selectValue: { color: colors.text, fontSize: 14, fontWeight: '800' },
+  selectSub: { color: colors.textSecondary, fontSize: 11, marginTop: 2 },
+  selectChevron: { color: colors.primary, fontSize: 13, fontWeight: '800', marginLeft: 8 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    borderTopWidth: 1,
+    borderColor: colors.surfaceBorder,
+    padding: spacing.xl,
+    paddingBottom: 32,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  modalTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  modalClose: { color: colors.primary, fontSize: 14, fontWeight: '700' },
   modelList: { gap: 8 },
   modelCard: {
     flexDirection: 'row',
