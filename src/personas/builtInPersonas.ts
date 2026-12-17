@@ -19,6 +19,8 @@ export const BUILT_IN_PERSONAS: TrainerPersona[] = [
       '회원님! 오늘 {muscle} 조지는 날입니다! 근손실 나기 전에 센터 출석 도장 찍읍시다!!',
       '기상하셨습니까! 오늘 {muscle} 데이입니다! 아침 단백질부터 챙기고 복압 꽉 잡을 준비하세요!!',
     ],
+    restDayCheerTemplate:
+      '회원님! 오늘은 계획된 휴식일입니다! 근육은 쉴 때 자라는 거 아시죠?! 단백질이랑 수면 꽉 채우고 다음 운동 날 찢어버립시다!!',
     eveningCheckTemplates: [
       '회원님, 오늘 {muscle} 끝내셨습니까? 아직이면 지금 당장 헬스장으로 뛰어가세요!!',
     ],
@@ -40,6 +42,8 @@ export const BUILT_IN_PERSONAS: TrainerPersona[] = [
       '좋은 아침이에요! 오늘은 {muscle} 운동하는 날이에요. 무리하지 말고 딱 내 페이스로 가볍게 시작해봐요!',
       '오늘도 멋진 하루예요! {muscle} 루틴 천천히 호흡 맞추면서 몸을 깨워볼까요?',
     ],
+    restDayCheerTemplate:
+      '오늘은 몸에게 선물을 주는 휴식일이에요! 가벼운 스트레칭과 따뜻한 물 한 잔으로 근육을 부드럽게 풀어주세요.',
     eveningCheckTemplates: [
       '오늘 하루 고생 많으셨어요! 혹시 {muscle} 아직 못 하셨다면 가벼운 스트레칭 10분이라도 함께해요.',
     ],
@@ -61,6 +65,8 @@ export const BUILT_IN_PERSONAS: TrainerPersona[] = [
       '[세션 알림] 금일 타깃 부위: {muscle}. 훈련 90분 전 복합 탄수화물 및 단백질 섭취를 권장합니다.',
       '[일정 확인] {muscle} 트레이닝 예정일입니다. 워밍업 세트 2회로 관절 가동성을 먼저 확보하세요.',
     ],
+    restDayCheerTemplate:
+      '[회복일 프로토콜] 근글리코겐 회복과 근단백 합성을 위해 목표 단백질량과 7시간 이상 수면 확보를 권장합니다.',
     eveningCheckTemplates: [
       '[진행 점검] 금일 {muscle} 세션 로그가 미완료 상태입니다. 계획 준수율 유지를 위해 최소 볼륨 수행을 권장합니다.',
     ],
@@ -81,6 +87,8 @@ export const BUILT_IN_PERSONAS: TrainerPersona[] = [
       '악! 기상하라! 금일 전투 체력 단련은 {muscle}이다! 빠짐없이 완수 보고 실시!',
       '정신 차려라! 오늘 {muscle} 예정일이다! 핑계는 기각한다, 즉시 출동 준비!',
     ],
+    restDayCheerTemplate:
+      '악! 오늘은 전략적 휴식일이다! 하지만 식단과 수분 보급에는 휴식이 없다! 완벽한 회복 실시!',
     eveningCheckTemplates: [
       '훈련병! 아직 {muscle} 완료 보고가 없다! 취침 전까지 반드시 임무 완수하라!',
     ],
@@ -101,6 +109,8 @@ export const BUILT_IN_PERSONAS: TrainerPersona[] = [
       '야 오늘 {muscle} 하는 날인 거 안 까먹었지?ㅋㅋ 도망가지 말고 오늘도 득근하자~',
       '일어났냐! 오늘 {muscle} 데이임! 밥 잘 챙겨 먹고 이따 깔끔하게 1시간만 조지자!',
     ],
+    restDayCheerTemplate:
+      '야 오늘 쉬는 날이잖아~ 푹 쉬고 밥 잘 챙겨 먹어! 그래야 다음 운동 때 무게 더 치지ㅋㅋ',
     eveningCheckTemplates: [
       '야 오늘 {muscle} 아직 체크 안 됐는데? 설마 짼 건 아니지ㅋㅋ 30분만이라도 갔다 와!',
     ],

@@ -15,6 +15,102 @@ if (fs.existsSync(iconSrc)) {
   fs.copyFileSync(iconSrc, iconDest);
 }
 
+// Collect all exported static JS/CSS/font assets under dist/_expo for offline precaching
+function listFilesRecursive(dir, baseDir) {
+  if (!fs.existsSync(dir)) return [];
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...listFilesRecursive(full, baseDir));
+    } else {
+      const rel = path.relative(baseDir, full).split(path.sep).join('/');
+      files.push(`./${rel}`);
+    }
+  }
+  return files;
+}
+
+const expoAssets = listFilesRecursive(path.join(distDir, '_expo'), distDir);
+const precacheList = Array.from(
+  new Set([
+    './',
+    './index.html',
+    './manifest.json',
+    './favicon.ico',
+    './icon-512.png',
+    ...expoAssets,
+  ])
+);
+
+const cacheVersion = `musclememory-${Date.now()}`;
+
+const swSource = `const CACHE_NAME = '${cacheVersion}';
+const PRECACHE_URLS = ${JSON.stringify(precacheList, null, 2)};
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key.startsWith('musclememory-') && key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  // Never intercept cross-origin AI provider requests
+  if (url.origin !== self.location.origin) return;
+
+  // Navigation requests: network-first so updates arrive automatically, cache fallback offline
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy));
+          return res;
+        })
+        .catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  // Static assets: cache-first with background refresh
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const networkFetch = fetch(request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || networkFetch;
+    })
+  );
+});
+`;
+
+fs.writeFileSync(path.join(distDir, 'sw.js'), swSource, 'utf8');
+
 const manifest = {
   name: 'MuscleMemory — Open-Source AI Trainer',
   short_name: 'MuscleMemory',
@@ -54,8 +150,19 @@ html = html.replace(
   'shrink-to-fit=no, viewport-fit=cover"'
 );
 
-// Inject iOS & Android PWA standalone tags
+// Inject full-bleed dark background + iOS/Android PWA standalone tags
 const pwaHeadTags = `
+  <style id="mm-dark-shell">
+    html, body, #root {
+      background-color: #0B0E14 !important;
+      color: #F3F6FC;
+    }
+    body {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      box-sizing: border-box;
+    }
+  </style>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -68,6 +175,23 @@ if (!html.includes('rel="manifest"')) {
   html = html.replace('</head>', pwaHeadTags);
 }
 
+// Register Service Worker for offline underground-gym usage
+const swScript = `
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>`;
+
+if (!html.includes("serviceWorker.register('./sw.js')")) {
+  html = html.replace('</body>', swScript);
+}
+
 fs.writeFileSync(indexPath, html, 'utf8');
 fs.copyFileSync(indexPath, path.join(distDir, '404.html'));
-console.log('PWA manifest, icons, and relative GitHub Pages paths prepared in dist/');
+console.log(
+  `PWA manifest, dark safe-area shell, and offline Service Worker (${precacheList.length} assets) prepared in dist/`
+);

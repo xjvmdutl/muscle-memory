@@ -44,6 +44,7 @@ export interface TrainerPersona {
   catchphrase: string;
   systemPrompt: string;
   morningCheerTemplates: string[];
+  restDayCheerTemplate?: string;
   eveningCheckTemplates: string[];
   isCustom?: boolean;
 }

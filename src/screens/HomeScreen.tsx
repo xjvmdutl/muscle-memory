@@ -94,11 +94,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
   );
 
   useEffect(() => {
+    if (!todayPlan) {
+      setCheerText(
+        activePersona.restDayCheerTemplate ??
+          '오늘은 계획된 휴식일입니다! 충분한 단백질과 수면으로 근성장을 챙겨주세요.'
+      );
+      return;
+    }
     const template =
       activePersona.morningCheerTemplates[0] ?? activePersona.catchphrase;
-    const muscle = todayPlan?.muscleGroup ?? '휴식 & 스트레칭';
-    setCheerText(template.replace(/\{muscle\}/g, muscle));
-  }, [activePersona, todayPlan?.muscleGroup]);
+    setCheerText(template.replace(/\{muscle\}/g, todayPlan.muscleGroup));
+  }, [activePersona, todayPlan]);
 
   const handleRefreshCheer = async () => {
     setCheerLoading(true);
