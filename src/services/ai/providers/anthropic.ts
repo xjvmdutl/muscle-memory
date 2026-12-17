@@ -1,0 +1,100 @@
+import { AIProviderConfig } from '../../../types';
+import { AICompletionRequest, AICompletionResponse } from '../types';
+
+type ClaudeBlock =
+  | { type: 'text'; text: string }
+  | {
+      type: 'image';
+      source: {
+        type: 'base64';
+        media_type: string;
+        data: string;
+      };
+    };
+
+export async function callAnthropic(
+  config: AIProviderConfig,
+  req: AICompletionRequest
+): Promise<AICompletionResponse> {
+  if (!config.apiKey.trim()) {
+    throw new Error('Anthropic API 키가 입력되지 않았습니다. 설정에서 키를 입력해주세요.');
+  }
+
+  const model = config.model.trim() || 'claude-sonnet-4-20250514';
+  const messages: Array<{
+    role: 'user' | 'assistant';
+    content: string | ClaudeBlock[];
+  }> = [];
+
+  if (req.history) {
+    for (const turn of req.history) {
+      messages.push({ role: turn.role, content: turn.content });
+    }
+  }
+
+  const imageAttachments = (req.attachments ?? []).filter((a) => a.kind === 'image');
+  if (imageAttachments.length > 0) {
+    const blocks: ClaudeBlock[] = [];
+    for (const img of imageAttachments) {
+      if (img.label) {
+        blocks.push({ type: 'text', text: `[프레임: ${img.label}]` });
+      }
+      blocks.push({
+        type: 'image',
+        source: {
+          type: 'base64',
+          media_type: img.mimeType,
+          data: img.base64,
+        },
+      });
+    }
+    blocks.push({ type: 'text', text: req.userPrompt });
+    messages.push({ role: 'user', content: blocks });
+  } else {
+    messages.push({ role: 'user', content: req.userPrompt });
+  }
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': config.apiKey.trim(),
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: req.maxTokens ?? 1400,
+      temperature: req.temperature ?? 0.6,
+      system: req.systemPrompt,
+      messages,
+    }),
+  });
+
+  const data = (await response.json().catch(() => ({}))) as {
+    content?: Array<{ type: string; text?: string }>;
+    error?: { message?: string };
+  };
+
+  if (!response.ok) {
+    throw new Error(
+      `Anthropic API 오류 (${response.status}): ${data.error?.message || '요청 처리에 실패했습니다.'}`
+    );
+  }
+
+  const text =
+    data.content
+      ?.filter((c) => c.type === 'text')
+      .map((c) => c.text ?? '')
+      .join('')
+      .trim() ?? '';
+
+  if (!text) {
+    throw new Error('Claude 응답이 비어 있습니다.');
+  }
+
+  return {
+    text,
+    providerLabel: `Claude (${model})`,
+  };
+}

@@ -1,0 +1,659 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { colors, radii, spacing } from '../theme/tokens';
+import { useApp } from '../store/AppContext';
+import {
+  Badge,
+  Button,
+  Card,
+  PersonaAvatar,
+  ProgressBar,
+  SectionHeader,
+} from '../components/ui/Primitives';
+import { MuscleGrass } from '../components/MuscleGrass';
+import {
+  formatDateKey,
+  formatKoreanDate,
+  getCurrentWeekRange,
+  getDayOfWeek,
+} from '../utils/date';
+import { calculateMacroTargets, sumMacros } from '../utils/nutrition';
+import { buildProactiveMealRecommendation } from '../utils/mealPattern';
+import {
+  generateDailyCheerWithAI,
+  generateWeeklyReportWithAI,
+  isAIConfigured,
+} from '../services/ai/client';
+import { WeeklyReport } from '../types';
+
+export type AppTab = 'home' | 'meals' | 'form' | 'schedule' | 'chat' | 'settings';
+
+interface HomeScreenProps {
+  onNavigate: (tab: AppTab) => void;
+}
+
+export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
+  const {
+    state,
+    aiConfig,
+    activePersona,
+    toggleWorkoutCompleted,
+    addWeeklyReport,
+  } = useApp();
+
+  const todayKey = formatDateKey();
+  const todayDow = getDayOfWeek(todayKey);
+  const todayPlan = state.schedule.plansByDay[todayDow];
+  const todayLog = state.workoutLogs.find((l) => l.date === todayKey);
+
+  const [cheerText, setCheerText] = useState<string>(activePersona.catchphrase);
+  const [cheerLoading, setCheerLoading] = useState(false);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [activeReport, setActiveReport] = useState<WeeklyReport | null>(
+    state.weeklyReports[0] ?? null
+  );
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+
+  const aiConnected = isAIConfigured(aiConfig) && !aiConfig.demoMode;
+
+  const macroTargets = useMemo(
+    () => calculateMacroTargets(state.profile, state.schedule.weeklyTargetCount),
+    [state.profile, state.schedule.weeklyTargetCount]
+  );
+
+  const todayMeals = useMemo(
+    () => state.meals.filter((m) => m.date === todayKey),
+    [state.meals, todayKey]
+  );
+  const consumed = useMemo(() => sumMacros(todayMeals), [todayMeals]);
+  const proactiveMeal = useMemo(
+    () =>
+      buildProactiveMealRecommendation({
+        allMeals: state.meals,
+        todayMeals,
+        targets: macroTargets,
+        persona: activePersona,
+      }),
+    [state.meals, todayMeals, macroTargets, activePersona]
+  );
+
+  const weekRange = useMemo(() => getCurrentWeekRange(todayKey), [todayKey]);
+  const weekCompletedCount = useMemo(
+    () =>
+      state.workoutLogs.filter(
+        (l) => l.completed && weekRange.dates.includes(l.date)
+      ).length,
+    [state.workoutLogs, weekRange.dates]
+  );
+
+  useEffect(() => {
+    const template =
+      activePersona.morningCheerTemplates[0] ?? activePersona.catchphrase;
+    const muscle = todayPlan?.muscleGroup ?? '휴식 & 스트레칭';
+    setCheerText(template.replace(/\{muscle\}/g, muscle));
+  }, [activePersona, todayPlan?.muscleGroup]);
+
+  const handleRefreshCheer = async () => {
+    setCheerLoading(true);
+    try {
+      const res = await generateDailyCheerWithAI({
+        config: aiConfig,
+        state,
+        persona: activePersona,
+      });
+      setCheerText(res.text);
+    } catch (err) {
+      setCheerText(
+        err instanceof Error ? err.message : activePersona.catchphrase
+      );
+    } finally {
+      setCheerLoading(false);
+    }
+  };
+
+  const handleGenerateWeeklyReport = async () => {
+    setReportLoading(true);
+    try {
+      const report = await generateWeeklyReportWithAI({
+        config: aiConfig,
+        state,
+        persona: activePersona,
+      });
+      addWeeklyReport(report);
+      setActiveReport(report);
+      setReportModalOpen(true);
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
+  const latestForm = state.formAnalyses[0];
+
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Top Header */}
+      <View style={styles.topRow}>
+        <View>
+          <Text style={styles.brand}>MuscleMemory</Text>
+          <Text style={styles.dateText}>{formatKoreanDate(todayKey)}</Text>
+        </View>
+        <Pressable
+          style={styles.statusPill}
+          onPress={() => onNavigate('settings')}
+        >
+          <View
+            style={[
+              styles.statusDot,
+              { backgroundColor: aiConnected ? colors.primary : colors.warning },
+            ]}
+          />
+          <Text style={styles.statusText}>
+            {aiConnected ? `${aiConfig.provider.toUpperCase()} 연결됨` : '체험 모드 · 30초 연결'}
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Beginner-friendly 30-sec setup nudge when in Demo Mode */}
+      {!aiConnected ? (
+        <Card accentBorder={colors.warning} style={styles.bannerCard}>
+          <View style={styles.bannerRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.bannerTitle}>🔑 아직 내 AI 두뇌가 연결 안 됐어요</Text>
+              <Text style={styles.bannerDesc}>
+                토큰을 몰라도 괜찮아요! 무료 구글 키 30초 가이드로 사진·영상 AI 코칭을 바로 켤 수 있습니다.
+              </Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: spacing.sm }}>
+            <Button
+              title="30초 무료 AI 연결"
+              size="sm"
+              onPress={() => onNavigate('settings')}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </Card>
+      ) : null}
+
+      {/* Active Persona Speech Card */}
+      <Card accentBorder={activePersona.accentColor}>
+        <View style={styles.personaTop}>
+          <PersonaAvatar persona={activePersona} size={48} />
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.personaName}>{activePersona.name}</Text>
+              <Badge
+                label={activePersona.title}
+                color={activePersona.accentColor}
+                bg={colors.surfaceElevated}
+              />
+            </View>
+            <Text style={styles.personaSub}>{activePersona.tagline}</Text>
+          </View>
+        </View>
+
+        <View style={styles.speechBubble}>
+          <Text style={styles.speechText}>{cheerText}</Text>
+        </View>
+
+        <View style={styles.personaActions}>
+          <Button
+            title="오늘의 응원 새로고침"
+            variant="secondary"
+            size="sm"
+            loading={cheerLoading}
+            onPress={handleRefreshCheer}
+            style={{ flex: 1 }}
+          />
+          <Button
+            title="트레이너와 대화"
+            size="sm"
+            onPress={() => onNavigate('chat')}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </Card>
+
+      {/* Today's Workout Card */}
+      <Card>
+        <SectionHeader
+          title="오늘의 운동 미션"
+          subtitle={`이번 주 ${weekCompletedCount} / ${state.schedule.weeklyTargetCount}회 달성`}
+          right={
+            <Pressable onPress={() => onNavigate('schedule')}>
+              <Text style={styles.linkText}>일정 관리 →</Text>
+            </Pressable>
+          }
+        />
+
+        {todayPlan || todayLog ? (
+          <>
+            <View style={styles.workoutHero}>
+              <View style={{ flex: 1 }}>
+                <Badge
+                  label={todayLog?.completed ? '오늘 운동 완료!' : '오늘 예정 부위'}
+                  color={todayLog?.completed ? colors.success : colors.primary}
+                  bg={todayLog?.completed ? colors.successSoft : colors.primarySoft}
+                />
+                <Text style={styles.muscleTitle}>
+                  {todayLog?.muscleGroup ?? todayPlan?.muscleGroup}
+                </Text>
+                <Text style={styles.exercisePreview}>
+                  {(todayLog?.exercises ?? todayPlan?.exercises ?? [])
+                    .slice(0, 3)
+                    .map((e) => e.name)
+                    .join(' · ')}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.rowButtons}>
+              <Button
+                title={todayLog?.completed ? '완료 취소' : '오늘 운동 완료 체크 ✓'}
+                variant={todayLog?.completed ? 'secondary' : 'primary'}
+                size="sm"
+                onPress={() =>
+                  toggleWorkoutCompleted(
+                    todayKey,
+                    todayLog?.muscleGroup ?? todayPlan?.muscleGroup ?? '오늘 운동',
+                    todayLog?.exercises ?? todayPlan?.exercises ?? []
+                  )
+                }
+                style={{ flex: 1 }}
+              />
+              <Button
+                title="컨디션 조절"
+                variant="secondary"
+                size="sm"
+                onPress={() => onNavigate('schedule')}
+              />
+            </View>
+          </>
+        ) : (
+          <View style={styles.restBox}>
+            <Text style={styles.restTitle}>🧘 오늘은 회복 & 휴식일이에요</Text>
+            <Text style={styles.restDesc}>
+              근육은 쉴 때 자랍니다! 가벼운 스트레칭과 단백질 섭취만 챙겨주세요.
+            </Text>
+          </View>
+        )}
+      </Card>
+
+      {/* Today's Nutrition Card */}
+      <Card>
+        <SectionHeader
+          title="오늘의 식단 & 매크로"
+          subtitle={`${todayMeals.length}끼 기록됨 · 목표 ${macroTargets.calories}kcal`}
+          right={
+            <Pressable onPress={() => onNavigate('meals')}>
+              <Text style={styles.linkText}>식단 기록 →</Text>
+            </Pressable>
+          }
+        />
+
+        <View style={styles.macroGrid}>
+          <View style={styles.macroItem}>
+            <Text style={styles.macroLabel}>칼로리</Text>
+            <Text style={styles.macroValue}>
+              {consumed.calories}
+              <Text style={styles.macroTarget}> / {macroTargets.calories}</Text>
+            </Text>
+            <ProgressBar
+              value={consumed.calories}
+              max={macroTargets.calories}
+              color={colors.primary}
+            />
+          </View>
+          <View style={styles.macroItem}>
+            <Text style={styles.macroLabel}>단백질</Text>
+            <Text style={styles.macroValue}>
+              {consumed.protein}g
+              <Text style={styles.macroTarget}> / {macroTargets.protein}g</Text>
+            </Text>
+            <ProgressBar
+              value={consumed.protein}
+              max={macroTargets.protein}
+              color={colors.accent}
+            />
+          </View>
+        </View>
+
+        <View style={[styles.macroGrid, { marginTop: spacing.md }]}>
+          <View style={styles.macroItem}>
+            <Text style={styles.macroLabel}>탄수화물</Text>
+            <Text style={styles.macroSubValue}>
+              {consumed.carbs}g / {macroTargets.carbs}g
+            </Text>
+            <ProgressBar
+              value={consumed.carbs}
+              max={macroTargets.carbs}
+              color={colors.warning}
+              height={6}
+            />
+          </View>
+          <View style={styles.macroItem}>
+            <Text style={styles.macroLabel}>지방</Text>
+            <Text style={styles.macroSubValue}>
+              {consumed.fat}g / {macroTargets.fat}g
+            </Text>
+            <ProgressBar
+              value={consumed.fat}
+              max={macroTargets.fat}
+              color={colors.purple}
+              height={6}
+            />
+          </View>
+        </View>
+
+        <View style={styles.mealTipBox}>
+          <Text style={styles.mealTipHead}>
+            ⏰ {proactiveMeal.scheduledTimeText} {proactiveMeal.slotLabel} 맞춤 역추천
+          </Text>
+          <Text style={styles.mealTipText}>{proactiveMeal.concreteMenu}</Text>
+        </View>
+      </Card>
+
+      {/* Latest Form Video Analysis Quick Card */}
+      <Card>
+        <SectionHeader
+          title="운동 영상 자세·호흡 랩"
+          subtitle="내 체형과 부상 이력을 반영한 AI 자세 교정"
+          right={
+            <Pressable onPress={() => onNavigate('form')}>
+              <Text style={styles.linkText}>영상 올리기 →</Text>
+            </Pressable>
+          }
+        />
+        {latestForm ? (
+          <View style={styles.formSnapshot}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.formExercise}>{latestForm.exerciseName}</Text>
+              <Text style={styles.formGuide} numberOfLines={2}>
+                🫁 {latestForm.breathingGuide}
+              </Text>
+            </View>
+            <View style={styles.scoreBadge}>
+              <Text style={styles.scoreNum}>{latestForm.overallScore}</Text>
+              <Text style={styles.scoreLabel}>점</Text>
+            </View>
+          </View>
+        ) : (
+          <Button
+            title="🎥 첫 운동 영상 올리고 자세·호흡 피드백 받기"
+            variant="secondary"
+            onPress={() => onNavigate('form')}
+          />
+        )}
+      </Card>
+
+      {/* 12-Week Muscle Grass Heatmap */}
+      <Card>
+        <SectionHeader
+          title="🟩 운동 잔디 (Muscle Grass)"
+          subtitle="운동·식단·자세 분석이 쌓일수록 진해집니다"
+          right={
+            <Button
+              title="주간 성적표"
+              size="sm"
+              variant="secondary"
+              loading={reportLoading}
+              onPress={handleGenerateWeeklyReport}
+            />
+          }
+        />
+        <MuscleGrass
+          workoutLogs={state.workoutLogs}
+          meals={state.meals}
+          formAnalyses={state.formAnalyses}
+        />
+      </Card>
+
+      {/* Weekly Report Modal */}
+      <Modal
+        visible={reportModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setReportModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {activePersona.emoji} {activePersona.name}의 주간 성적표
+              </Text>
+              <Pressable onPress={() => setReportModalOpen(false)}>
+                <Text style={styles.modalClose}>닫기</Text>
+              </Pressable>
+            </View>
+
+            {activeReport ? (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <Text style={styles.reportRange}>
+                  기간: {activeReport.weekStart} ~ {activeReport.weekEnd}
+                  {activeReport.isDemo ? ' (DEMO)' : ''}
+                </Text>
+
+                <View style={styles.reportStats}>
+                  <View style={styles.statBox}>
+                    <Text style={styles.statValue}>{activeReport.workoutRate}%</Text>
+                    <Text style={styles.statLabel}>운동 달성률</Text>
+                  </View>
+                  <View style={styles.statBox}>
+                    <Text style={styles.statValue}>{activeReport.avgProtein}g</Text>
+                    <Text style={styles.statLabel}>평균 단백질</Text>
+                  </View>
+                  <View style={styles.statBox}>
+                    <Text style={styles.statValue}>
+                      {activeReport.avgFormScore ?? '-'}
+                    </Text>
+                    <Text style={styles.statLabel}>자세 점수</Text>
+                  </View>
+                </View>
+
+                <Text style={styles.reportSummary}>{activeReport.summary}</Text>
+
+                <Text style={styles.reportSubHead}>핵심 포인트</Text>
+                {activeReport.highlights.map((h, i) => (
+                  <Text key={i} style={styles.reportBullet}>
+                    • {h}
+                  </Text>
+                ))}
+
+                <View style={styles.nextActionBox}>
+                  <Text style={styles.nextActionLabel}>다음 주 최우선 미션</Text>
+                  <Text style={styles.nextActionText}>
+                    {activeReport.nextWeekAction}
+                  </Text>
+                </View>
+              </ScrollView>
+            ) : null}
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 32 },
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  brand: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  dateText: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    marginTop: 2,
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+  },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  statusText: { color: colors.text, fontSize: 11, fontWeight: '600' },
+  bannerCard: { backgroundColor: '#191815' },
+  bannerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  bannerTitle: { color: colors.warning, fontSize: 14, fontWeight: '700' },
+  bannerDesc: { color: colors.textSecondary, fontSize: 12, marginTop: 4, lineHeight: 18 },
+  personaTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  personaName: { color: colors.text, fontSize: 17, fontWeight: '800' },
+  personaSub: { color: colors.textSecondary, fontSize: 12, marginTop: 4 },
+  speechBubble: {
+    marginTop: spacing.md,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.primary,
+  },
+  speechText: { color: colors.text, fontSize: 14, lineHeight: 21 },
+  personaActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  linkText: { color: colors.primary, fontSize: 13, fontWeight: '700' },
+  workoutHero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  muscleTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '800',
+    marginTop: 8,
+  },
+  exercisePreview: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    marginTop: 4,
+  },
+  rowButtons: { flexDirection: 'row', gap: spacing.sm },
+  restBox: {
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    padding: spacing.md,
+  },
+  restTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  restDesc: { color: colors.textSecondary, fontSize: 13, marginTop: 4 },
+  macroGrid: { flexDirection: 'row', gap: spacing.md },
+  macroItem: { flex: 1, gap: 6 },
+  macroLabel: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  macroValue: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  macroTarget: { color: colors.textMuted, fontSize: 12, fontWeight: '500' },
+  macroSubValue: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  mealTipBox: {
+    marginTop: spacing.md,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    padding: spacing.sm,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.accent,
+  },
+  mealTipHead: { color: colors.accent, fontSize: 11, fontWeight: '800' },
+  mealTipText: { color: colors.text, fontSize: 13, fontWeight: '600', marginTop: 2 },
+  formSnapshot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    padding: spacing.md,
+  },
+  formExercise: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  formGuide: { color: colors.textSecondary, fontSize: 12, marginTop: 4, lineHeight: 18 },
+  scoreBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scoreNum: { color: colors.primary, fontSize: 18, fontWeight: '800' },
+  scoreLabel: { color: colors.primary, fontSize: 10, fontWeight: '700' },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    justifyContent: 'flex-end',
+  },
+  modalCard: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    padding: spacing.xl,
+    maxHeight: '82%',
+    borderTopWidth: 1,
+    borderColor: colors.surfaceBorder,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  modalTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  modalClose: { color: colors.primary, fontSize: 14, fontWeight: '700' },
+  reportRange: { color: colors.textMuted, fontSize: 12, marginBottom: spacing.md },
+  reportStats: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
+  statBox: {
+    flex: 1,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    alignItems: 'center',
+  },
+  statValue: { color: colors.primary, fontSize: 20, fontWeight: '800' },
+  statLabel: { color: colors.textSecondary, fontSize: 11, marginTop: 4 },
+  reportSummary: {
+    color: colors.text,
+    fontSize: 14,
+    lineHeight: 22,
+    marginBottom: spacing.md,
+  },
+  reportSubHead: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  reportBullet: {
+    color: colors.text,
+    fontSize: 13,
+    lineHeight: 20,
+    marginBottom: 4,
+  },
+  nextActionBox: {
+    marginTop: spacing.md,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.md,
+    padding: spacing.md,
+  },
+  nextActionLabel: { color: colors.primary, fontSize: 11, fontWeight: '800' },
+  nextActionText: { color: colors.text, fontSize: 14, marginTop: 4, lineHeight: 20 },
+});

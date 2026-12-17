@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "MuscleMemory",
+    "slug": "muscle-memory",
+    "version": "1.0.0",
+    "description": "Open-source BYOK/BYOA AI Personal Trainer App — Meal tracking, posture & breathing video coaching, and persona-driven workout scheduling with zero server cost.",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "musclememory",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.musclememory.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "식단 사진 촬영과 운동 자세 영상 녹화를 위해 카메라 접근 권한이 필요합니다.",
+        "NSPhotoLibraryUsageDescription": "식단 사진과 운동 영상을 불러와 AI 자세·영양 분석을 진행하기 위해 앨범 접근 권한이 필요합니다."
+      }
+    },
+    "android": {
+      "package": "dev.musclememory.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0E14",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png",
+      "name": "MuscleMemory — Open-Source AI Trainer",
+      "shortName": "MuscleMemory",
+      "backgroundColor": "#0B0E14",
+      "themeColor": "#0B0E14"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "식단 사진과 운동 영상을 분석하기 위해 사진/영상 접근이 필요합니다.",
+          "cameraPermission": "식단과 운동 영상을 직접 촬영하기 위해 카메라 접근이 필요합니다."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#A3E635"
+        }
+      ]
+    ]
+  }
+}
