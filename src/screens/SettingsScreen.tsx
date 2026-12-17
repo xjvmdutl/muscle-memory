@@ -41,6 +41,33 @@ const PROVIDERS: Array<{ id: AIProviderId; label: string; badge: string }> = [
   { id: 'custom', label: '내 에이전트 (BYOA)', badge: 'OpenRouter · Ollama · 커스텀' },
 ];
 
+const MODEL_OPTIONS: Record<
+  AIProviderId,
+  Array<{ id: string; label: string; desc: string }>
+> = {
+  gemini: [
+    { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', desc: '추천 · 무료/빠름 · 영상 OK' },
+    { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', desc: '고정밀 자세·식단 분석' },
+    { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', desc: '안정적 경량 모델' },
+  ],
+  openai: [
+    { id: 'gpt-4o-mini', label: 'GPT-4o mini', desc: '추천 · 빠르고 저렴' },
+    { id: 'gpt-4o', label: 'GPT-4o', desc: '고정밀 비전·코칭' },
+    { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini', desc: '최신 경량 모델' },
+  ],
+  anthropic: [
+    { id: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4', desc: '추천 · 자연스러운 한국어' },
+    { id: 'claude-3-7-sonnet-latest', label: 'Claude 3.7 Sonnet', desc: '정밀 코칭' },
+    { id: 'claude-3-5-haiku-latest', label: 'Claude 3.5 Haiku', desc: '빠르고 가벼움' },
+  ],
+  custom: [
+    { id: 'google/gemini-2.5-flash', label: 'OpenRouter · Gemini 2.5 Flash', desc: '통합 키 추천' },
+    { id: 'openai/gpt-4o-mini', label: 'OpenRouter · GPT-4o mini', desc: '통합 키 가성비' },
+    { id: 'anthropic/claude-sonnet-4', label: 'OpenRouter · Claude Sonnet 4', desc: '통합 키 고품질' },
+    { id: 'llama3.2-vision', label: 'Ollama · Llama 3.2 Vision', desc: '완전 무료 로컬 AI' },
+  ],
+};
+
 const CUSTOM_PRESETS = [
   {
     name: 'OpenRouter (GPT·Claude·Gemini 통합)',
@@ -347,13 +374,43 @@ export const SettingsScreen: React.FC = () => {
               })}
             </View>
 
-            <Text style={[styles.label, { marginTop: spacing.md }]}>모델명</Text>
+            <Text style={[styles.label, { marginTop: spacing.md }]}>모델 선택</Text>
+            <View style={styles.modelList}>
+              {MODEL_OPTIONS[aiConfig.provider].map((m) => {
+                const active = aiConfig.model === m.id;
+                return (
+                  <Pressable
+                    key={m.id}
+                    onPress={() => updateAIConfig({ model: m.id })}
+                    style={[styles.modelCard, active && styles.modelCardActive]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.modelTitle,
+                          active && { color: colors.primary },
+                        ]}
+                      >
+                        {m.label}
+                      </Text>
+                      <Text style={styles.modelDesc}>{m.desc}</Text>
+                    </View>
+                    <Text style={styles.modelCheck}>{active ? '✓' : ''}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={[styles.label, { marginTop: spacing.sm }]}>
+              모델 ID 직접 입력 (선택사항)
+            </Text>
             <TextInput
               value={aiConfig.model}
               onChangeText={(model) => updateAIConfig({ model })}
               placeholder={DEFAULT_MODELS[aiConfig.provider]}
               placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
+              autoCorrect={false}
               style={styles.input}
             />
 
@@ -773,6 +830,24 @@ const styles = StyleSheet.create({
   },
   providerName: { color: colors.text, fontSize: 13, fontWeight: '800' },
   providerBadge: { color: colors.textMuted, fontSize: 10, marginTop: 2 },
+  modelList: { gap: 8 },
+  modelCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+  },
+  modelCardActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  modelTitle: { color: colors.text, fontSize: 13, fontWeight: '800' },
+  modelDesc: { color: colors.textSecondary, fontSize: 11, marginTop: 2 },
+  modelCheck: { color: colors.primary, fontSize: 16, fontWeight: '900', marginLeft: 8 },
   presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
   smallChip: {
     backgroundColor: colors.surfaceElevated,

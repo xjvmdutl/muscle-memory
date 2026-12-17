@@ -95,14 +95,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => clearTimeout(timer);
   }, [state, isHydrated]);
 
-  const updateAIConfig = useCallback(
-    async (partial: Partial<AIProviderConfig>) => {
-      const merged = { ...aiConfig, ...partial };
-      setAIConfig(merged);
-      await saveAIConfig(merged);
-    },
-    [aiConfig]
-  );
+  const updateAIConfig = useCallback(async (partial: Partial<AIProviderConfig>) => {
+    setAIConfig((prev) => {
+      const merged = { ...prev, ...partial };
+      saveAIConfig(merged).catch(() => {});
+      return merged;
+    });
+  }, []);
 
   const updateProfile = useCallback((partial: Partial<BodyProfile>) => {
     setState((prev) => ({
