@@ -39,18 +39,6 @@ jobs:
       - name: Export static Web PWA
         run: npm run build:web
 
-      - name: Make asset paths relative for GitHub Pages subpath
-        run: |
-          node -e '
-            const fs = require("fs");
-            const file = "dist/index.html";
-            let html = fs.readFileSync(file, "utf8");
-            html = html.replace(/src="\/_expo\//g, "src=\"./_expo/");
-            html = html.replace(/href="\/favicon\.ico"/g, "href=\"./favicon.ico\"");
-            fs.writeFileSync(file, html);
-            fs.copyFileSync(file, "dist/404.html");
-          '
-
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
