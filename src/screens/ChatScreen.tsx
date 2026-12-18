@@ -158,8 +158,8 @@ export const ChatScreen: React.FC = () => {
       >
         {state.chatMessages.length === 0 ? (
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyEmoji}>{activePersona.emoji}</Text>
-            <Text style={styles.emptyTitle}>{activePersona.catchphrase}</Text>
+            <PersonaAvatar persona={activePersona} size={92} rounded={false} />
+            <Text style={styles.emptyTitle}>“{activePersona.catchphrase}”</Text>
             <Text style={styles.emptySub}>
               오늘 식단, 운동 루틴, 자세·호흡, 부상 걱정 무엇이든 물어보세요.
             </Text>

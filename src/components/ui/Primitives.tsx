@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { colors, radii, spacing } from '../../theme/tokens';
 import { TrainerPersona } from '../../types';
+import { TrainerCharacterArt, TrainerMood } from '../TrainerCharacterArt';
 
 export const Card: React.FC<{
   children: React.ReactNode;
@@ -125,20 +126,15 @@ export const SectionHeader: React.FC<{
 export const PersonaAvatar: React.FC<{
   persona: TrainerPersona;
   size?: number;
-}> = ({ persona, size = 44 }) => (
-  <View
-    style={[
-      styles.avatar,
-      {
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        borderColor: persona.accentColor,
-      },
-    ]}
-  >
-    <Text style={{ fontSize: size * 0.5 }}>{persona.emoji}</Text>
-  </View>
+  mood?: TrainerMood;
+  rounded?: boolean;
+}> = ({ persona, size = 44, mood = 'hype', rounded = true }) => (
+  <TrainerCharacterArt
+    persona={persona}
+    size={size}
+    mood={mood}
+    rounded={rounded}
+  />
 );
 
 const styles = StyleSheet.create({

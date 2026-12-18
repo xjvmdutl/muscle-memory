@@ -13,6 +13,7 @@ import { useApp } from '../store/AppContext';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Primitives';
 import { ExternalAIHandoffBar } from '../components/ExternalAIHandoffBar';
 import { ExerciseVideoModal } from '../components/ExerciseVideoModal';
+import { DayScheduleEditorModal } from '../components/DayScheduleEditorModal';
 import {
   EXERCISE_VIDEOS,
   ExerciseVideoGuide,
@@ -20,7 +21,7 @@ import {
   MUSCLE_CATEGORIES,
   MuscleCategory,
 } from '../data/exerciseVideos';
-import { DayOfWeek, SplitPresetId } from '../types';
+import { DayOfWeek, DayWorkoutPlan, SplitPresetId } from '../types';
 import {
   DAY_LABELS_KO,
   formatDateKey,
@@ -30,8 +31,10 @@ import {
 } from '../utils/date';
 import {
   buildPlansFromPreset,
+  DAY_MUSCLE_PRESETS,
   getSuggestedDays,
   SPLIT_TEMPLATES,
+  updateDayPlanInSchedule,
 } from '../utils/splits';
 import { pivotTodayWorkoutWithAI } from '../services/ai/client';
 import { syncWorkoutReminders } from '../services/notifications/reminderService';
@@ -65,6 +68,7 @@ export const ScheduleScreen: React.FC = () => {
   const [pivotMsg, setPivotMsg] = useState<string | null>(null);
   const [reminderStatus, setReminderStatus] = useState<string | null>(null);
   const [videoCategory, setVideoCategory] = useState<'all' | MuscleCategory>('all');
+  const [editingDay, setEditingDay] = useState<DayOfWeek | null>(null);
   const [activeVideo, setActiveVideo] = useState<{
     exerciseName: string;
     breathingTip?: string;
@@ -107,20 +111,66 @@ export const ScheduleScreen: React.FC = () => {
 
   const handleToggleDay = async (day: DayOfWeek) => {
     const exists = schedule.activeDays.includes(day);
-    const activeDays = exists
-      ? schedule.activeDays.filter((d) => d !== day)
-      : [...schedule.activeDays, day];
+    let next;
 
-    if (activeDays.length === 0) return;
+    if (schedule.preset === 'custom') {
+      // Preserve custom per-day assignments instead of overwriting them!
+      if (exists) {
+        if (schedule.activeDays.length <= 1) return;
+        next = updateDayPlanInSchedule(schedule, day, null);
+      } else {
+        const presetSlot =
+          DAY_MUSCLE_PRESETS[schedule.activeDays.length % DAY_MUSCLE_PRESETS.length];
+        next = updateDayPlanInSchedule(schedule, day, {
+          day,
+          muscleGroup: presetSlot.muscleGroup,
+          exercises: presetSlot.exercises.map((ex, idx) => ({
+            ...ex,
+            id: `ex_${day}_${idx}`,
+            completed: false,
+          })),
+        });
+      }
+    } else {
+      const activeDays = exists
+        ? schedule.activeDays.filter((d) => d !== day)
+        : [...schedule.activeDays, day];
 
-    const plansByDay = buildPlansFromPreset(schedule.preset, activeDays);
-    const next = {
-      ...schedule,
-      weeklyTargetCount: activeDays.length,
-      activeDays,
-      plansByDay,
-    };
+      if (activeDays.length === 0) return;
+
+      const plansByDay = buildPlansFromPreset(schedule.preset, activeDays);
+      next = {
+        ...schedule,
+        weeklyTargetCount: activeDays.length,
+        activeDays,
+        plansByDay,
+      };
+    }
+
     updateSchedule(next);
+    if (next.reminderEnabled) {
+      const res = await syncWorkoutReminders(next, activePersona);
+      setReminderStatus(res.message);
+    }
+  };
+
+  const handleSaveDaySchedule = async (
+    day: DayOfWeek,
+    nextPlan: DayWorkoutPlan | null
+  ) => {
+    const next = updateDayPlanInSchedule(schedule, day, nextPlan);
+    updateSchedule(next);
+
+    // If editing today's schedule and today wasn't manually pivoted/completed yet, sync today's checklist immediately
+    if (day === todayDow && todayLog && !todayLog.completed && nextPlan) {
+      upsertWorkoutLog({
+        ...todayLog,
+        muscleGroup: nextPlan.muscleGroup,
+        exercises: nextPlan.exercises,
+        wasPivoted: false,
+      });
+    }
+
     if (next.reminderEnabled) {
       const res = await syncWorkoutReminders(next, activePersona);
       setReminderStatus(res.message);
@@ -451,14 +501,29 @@ export const ScheduleScreen: React.FC = () => {
         />
       </Card>
 
-      {/* Full Weekly Split Map */}
+      {/* Full Weekly Split Map (Tappable to edit any day!) */}
       <Card>
-        <SectionHeader title="요일별 부위 스케줄" />
+        <SectionHeader
+          title="요일별 부위 스케줄"
+          subtitle="원하는 요일을 눌러 부위·종목·휴식일을 자유롭게 변경하세요"
+          right={
+            schedule.preset === 'custom' ? (
+              <Badge label="커스텀" color={colors.accent} bg={colors.accentSoft} />
+            ) : null
+          }
+        />
         <View style={{ gap: 8 }}>
           {ORDERED_WEEK_DAYS.map((dow) => {
             const plan = schedule.plansByDay[dow];
             return (
-              <View key={dow} style={styles.mapRow}>
+              <Pressable
+                key={dow}
+                onPress={() => setEditingDay(dow)}
+                style={[
+                  styles.mapRow,
+                  dow === todayDow && styles.mapRowToday,
+                ]}
+              >
                 <View
                   style={[
                     styles.mapDayBadge,
@@ -467,15 +532,24 @@ export const ScheduleScreen: React.FC = () => {
                 >
                   <Text style={styles.mapDayText}>{DAY_LABELS_KO[dow]}</Text>
                 </View>
-                <Text
-                  style={[
-                    styles.mapMuscle,
-                    !plan && { color: colors.textMuted },
-                  ]}
-                >
-                  {plan ? plan.muscleGroup : '휴식 / 회복'}
-                </Text>
-              </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[
+                      styles.mapMuscle,
+                      !plan && { color: colors.textMuted },
+                    ]}
+                  >
+                    {plan ? plan.muscleGroup : '휴식 / 회복'}
+                  </Text>
+                  {plan ? (
+                    <Text style={styles.mapSub} numberOfLines={1}>
+                      {plan.exercises.length}종목 ·{' '}
+                      {plan.exercises.map((e) => e.name.split('(')[0].trim()).join(', ')}
+                    </Text>
+                  ) : null}
+                </View>
+                <Text style={styles.editTag}>변경 ›</Text>
+              </Pressable>
             );
           })}
         </View>
@@ -541,6 +615,14 @@ export const ScheduleScreen: React.FC = () => {
         setsReps={activeVideo?.setsReps}
         guide={activeVideo?.guide ?? null}
         onClose={() => setActiveVideo(null)}
+      />
+
+      <DayScheduleEditorModal
+        visible={editingDay !== null}
+        day={editingDay}
+        initialPlan={editingDay !== null ? schedule.plansByDay[editingDay] ?? null : null}
+        onSave={handleSaveDaySchedule}
+        onClose={() => setEditingDay(null)}
       />
     </ScrollView>
   );
@@ -716,15 +798,29 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 13,
   },
-  mapRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  mapDayBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  mapRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
     backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+  },
+  mapRowToday: {
+    borderColor: colors.primary,
+  },
+  mapDayBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   mapDayText: { color: colors.text, fontSize: 12, fontWeight: '800' },
-  mapMuscle: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  mapMuscle: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  mapSub: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+  editTag: { color: colors.primary, fontSize: 12, fontWeight: '800', paddingHorizontal: 4 },
 });

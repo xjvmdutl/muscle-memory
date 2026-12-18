@@ -19,6 +19,7 @@ import {
 } from '../components/ui/Primitives';
 import { MuscleGrass } from '../components/MuscleGrass';
 import { ExerciseVideoModal } from '../components/ExerciseVideoModal';
+import { TrainerCharacterArt, TrainerMood } from '../components/TrainerCharacterArt';
 import { ExerciseVideoGuide, findExerciseVideo } from '../data/exerciseVideos';
 import {
   formatDateKey,
@@ -46,6 +47,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
     state,
     aiConfig,
     activePersona,
+    allPersonas,
+    selectPersona,
     toggleWorkoutCompleted,
     addWeeklyReport,
   } = useApp();
@@ -150,6 +153,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
 
   const latestForm = state.formAnalyses[0];
 
+  const trainerMood: TrainerMood = todayLog?.completed
+    ? 'proud'
+    : !todayPlan
+      ? 'rest'
+      : 'hype';
+
+  const moodStatusLabel =
+    trainerMood === 'proud'
+      ? activePersona.id === 'iron_kim'
+        ? '🔥 오늘 찢었다!!'
+        : activePersona.id === 'sergeant_kang'
+          ? '🫡 임무 완수!'
+          : '🏆 오늘 운동 완료!'
+      : trainerMood === 'rest'
+        ? activePersona.id === 'iron_kim'
+          ? '🍖 근성장 회복 중'
+          : '🧘 전략적 휴식일'
+        : activePersona.id === 'iron_kim'
+          ? '🚨 근손실 경보'
+          : activePersona.id === 'sergeant_kang'
+            ? '⚡ 출동 대기'
+            : activePersona.id === 'dr_form'
+              ? '📡 세션 대기 중'
+              : '💪 오늘의 출석 대기';
+
   return (
     <ScrollView
       style={styles.container}
@@ -200,44 +228,120 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
         </Card>
       ) : null}
 
-      {/* Active Persona Speech Card */}
-      <Card accentBorder={activePersona.accentColor}>
-        <View style={styles.personaTop}>
-          <PersonaAvatar persona={activePersona} size={48} />
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.personaName}>{activePersona.name}</Text>
-              <Badge
-                label={activePersona.title}
-                color={activePersona.accentColor}
-                bg={colors.surfaceElevated}
-              />
+      {/* Living Character Hero Stage */}
+      <View
+        style={[
+          styles.heroStage,
+          { borderColor: activePersona.accentColor },
+        ]}
+      >
+        {/* Top Row: Large Illustrated Character + Nameplate + Live Mood */}
+        <View style={styles.heroTop}>
+          <View style={styles.portraitWrap}>
+            <TrainerCharacterArt
+              persona={activePersona}
+              size={104}
+              mood={trainerMood}
+              rounded={false}
+            />
+            <View
+              style={[
+                styles.moodTag,
+                { backgroundColor: activePersona.accentColor },
+              ]}
+            >
+              <Text style={styles.moodTagText}>{moodStatusLabel}</Text>
             </View>
-            <Text style={styles.personaSub}>{activePersona.tagline}</Text>
+          </View>
+
+          <View style={{ flex: 1, justifyContent: 'center', gap: 6 }}>
+            <Badge
+              label={`${activePersona.emoji} ${activePersona.title}`}
+              color={activePersona.accentColor}
+              bg={colors.bg}
+            />
+            <Text style={styles.heroName}>{activePersona.name}</Text>
+            <Text style={styles.heroTagline}>{activePersona.tagline}</Text>
+            <Text style={styles.heroTone}>{activePersona.toneDescription}</Text>
           </View>
         </View>
 
-        <View style={styles.speechBubble}>
-          <Text style={styles.speechText}>{cheerText}</Text>
+        {/* Comic Speech Bubble pointing up to the character */}
+        <View
+          style={[
+            styles.speechPointer,
+            { borderBottomColor: activePersona.accentColor },
+          ]}
+        />
+        <View
+          style={[
+            styles.speechBubble,
+            { borderColor: activePersona.accentColor },
+          ]}
+        >
+          <Text style={styles.speechText}>“{cheerText}”</Text>
         </View>
 
         <View style={styles.personaActions}>
           <Button
-            title="오늘의 응원 새로고침"
+            title="한 마디 더 듣기"
             variant="secondary"
             size="sm"
             loading={cheerLoading}
             onPress={handleRefreshCheer}
             style={{ flex: 1 }}
           />
-          <Button
-            title="트레이너와 대화"
-            size="sm"
+          <Pressable
             onPress={() => onNavigate('chat')}
-            style={{ flex: 1 }}
-          />
+            style={[
+              styles.heroChatBtn,
+              { backgroundColor: activePersona.accentColor },
+            ]}
+          >
+            <Text style={styles.heroChatBtnText}>
+              {activePersona.name}과 대화하기 💬
+            </Text>
+          </Pressable>
         </View>
-      </Card>
+
+        {/* Instant 1-Tap Trainer Switcher Dock */}
+        <View style={styles.switcherWrap}>
+          <Text style={styles.switcherLabel}>트레이너 바로 교체</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.switcherRow}
+          >
+            {allPersonas.map((p) => {
+              const selected = p.id === activePersona.id;
+              return (
+                <Pressable
+                  key={p.id}
+                  onPress={() => selectPersona(p.id)}
+                  style={[
+                    styles.switcherItem,
+                    selected && {
+                      borderColor: p.accentColor,
+                      backgroundColor: colors.bg,
+                    },
+                  ]}
+                >
+                  <PersonaAvatar persona={p} size={38} mood={trainerMood} />
+                  <Text
+                    style={[
+                      styles.switcherName,
+                      selected && { color: p.accentColor, fontWeight: '800' },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {p.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </View>
 
       {/* Today's Workout Card */}
       <Card>
@@ -563,16 +667,110 @@ const styles = StyleSheet.create({
   personaTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   personaName: { color: colors.text, fontSize: 17, fontWeight: '800' },
   personaSub: { color: colors.textSecondary, fontSize: 12, marginTop: 4 },
-  speechBubble: {
-    marginTop: spacing.md,
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.primary,
+  heroStage: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.xl,
+    borderWidth: 1.6,
+    padding: spacing.lg,
   },
-  speechText: { color: colors.text, fontSize: 14, lineHeight: 21 },
+  heroTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  portraitWrap: {
+    alignItems: 'center',
+  },
+  moodTag: {
+    marginTop: -12,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: radii.full,
+  },
+  moodTagText: {
+    color: colors.bg,
+    fontSize: 10,
+    fontWeight: '900',
+  },
+  heroName: {
+    color: colors.text,
+    fontSize: 23,
+    fontWeight: '900',
+    letterSpacing: -0.4,
+  },
+  heroTagline: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
+  },
+  heroTone: {
+    color: colors.textMuted,
+    fontSize: 11,
+  },
+  speechPointer: {
+    width: 0,
+    height: 0,
+    marginLeft: 42,
+    marginTop: spacing.sm,
+    borderLeftWidth: 8,
+    borderRightWidth: 8,
+    borderBottomWidth: 8,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+  },
+  speechBubble: {
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    borderWidth: 1.2,
+  },
+  speechText: { color: colors.text, fontSize: 14, lineHeight: 22, fontWeight: '600' },
   personaActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  heroChatBtn: {
+    flex: 1.2,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+  },
+  heroChatBtnText: {
+    color: colors.bg,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  switcherWrap: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.surfaceBorder,
+    gap: 8,
+  },
+  switcherLabel: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  switcherRow: {
+    gap: 8,
+  },
+  switcherItem: {
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: radii.md,
+    borderWidth: 1.2,
+    borderColor: colors.surfaceBorder,
+    backgroundColor: colors.surfaceElevated,
+    width: 74,
+    gap: 4,
+  },
+  switcherName: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+  },
   linkText: { color: colors.primary, fontSize: 13, fontWeight: '700' },
   workoutHero: {
     flexDirection: 'row',

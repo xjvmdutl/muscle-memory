@@ -403,6 +403,98 @@ export function buildPlansFromPreset(
   return plans;
 }
 
+export interface DayMusclePreset {
+  id: string;
+  label: string;
+  muscleGroup: string;
+  exercises: Omit<PlannedExercise, 'id'>[];
+}
+
+/** Quick 1-tap day presets for per-day schedule customization */
+export const DAY_MUSCLE_PRESETS: DayMusclePreset[] = [
+  {
+    id: 'push',
+    label: '밀기 (가슴·어깨·삼두)',
+    muscleGroup: '밀기 (가슴·어깨·삼두)',
+    exercises: SPLIT_TEMPLATES[2].cycle[0].exercises,
+  },
+  {
+    id: 'pull',
+    label: '당기기 (등·이두)',
+    muscleGroup: '당기기 (등·후면어깨·이두)',
+    exercises: SPLIT_TEMPLATES[2].cycle[1].exercises,
+  },
+  {
+    id: 'legs',
+    label: '하체 집중',
+    muscleGroup: '하체 (대퇴사두·둔근·햄스트링)',
+    exercises: SPLIT_TEMPLATES[2].cycle[2].exercises,
+  },
+  {
+    id: 'upper',
+    label: '상체 전체',
+    muscleGroup: '상체 (가슴·등·어깨)',
+    exercises: SPLIT_TEMPLATES[1].cycle[0].exercises,
+  },
+  {
+    id: 'chest',
+    label: '가슴 & 삼두',
+    muscleGroup: '가슴 & 삼두',
+    exercises: SPLIT_TEMPLATES[3].cycle[0].exercises,
+  },
+  {
+    id: 'back',
+    label: '등 & 이두',
+    muscleGroup: '등 & 이두',
+    exercises: SPLIT_TEMPLATES[3].cycle[1].exercises,
+  },
+  {
+    id: 'shoulders',
+    label: '어깨 & 복근',
+    muscleGroup: '어깨 & 복근',
+    exercises: SPLIT_TEMPLATES[3].cycle[2].exercises,
+  },
+  {
+    id: 'full_body',
+    label: '전신 운동',
+    muscleGroup: '전신 (하체·밀기·등)',
+    exercises: SPLIT_TEMPLATES[0].cycle[0].exercises,
+  },
+];
+
+export function updateDayPlanInSchedule(
+  schedule: WorkoutSchedule,
+  day: DayOfWeek,
+  nextPlan: DayWorkoutPlan | null
+): WorkoutSchedule {
+  const nextPlans: Record<number, DayWorkoutPlan> = { ...schedule.plansByDay };
+  let nextActiveDays = [...schedule.activeDays];
+
+  if (nextPlan === null) {
+    delete nextPlans[day];
+    nextActiveDays = nextActiveDays.filter((d) => d !== day);
+  } else {
+    nextPlans[day] = { ...nextPlan, day };
+    if (!nextActiveDays.includes(day)) {
+      nextActiveDays.push(day);
+    }
+  }
+
+  nextActiveDays.sort((a, b) => {
+    const orderA = a === 0 ? 7 : a;
+    const orderB = b === 0 ? 7 : b;
+    return orderA - orderB;
+  });
+
+  return {
+    ...schedule,
+    preset: 'custom',
+    activeDays: nextActiveDays,
+    weeklyTargetCount: nextActiveDays.length,
+    plansByDay: nextPlans,
+  };
+}
+
 export function createDefaultSchedule(): WorkoutSchedule {
   const activeDays: DayOfWeek[] = [1, 3, 5];
   return {

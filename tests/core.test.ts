@@ -7,6 +7,7 @@ import {
   createDefaultSchedule,
   getSuggestedDays,
   SPLIT_TEMPLATES,
+  updateDayPlanInSchedule,
 } from '../src/utils/splits';
 import { EXERCISE_VIDEOS, findExerciseVideo } from '../src/data/exerciseVideos';
 import { extractJsonObject } from '../src/utils/jsonParser';
@@ -195,4 +196,33 @@ test('all 27 exercise videos are unique and match every exercise across all spli
   assert.equal(findExerciseVideo('바벨 벤치프레스')?.videoId, 'TK6Z_5u2wJw');
   assert.equal(findExerciseVideo('루마니안 데드리프트')?.videoId, '7iy2XhMlrFU');
   assert.equal(findExerciseVideo('컨벤셔널 데드리프트 (또는 랙풀)')?.videoId, 'nwUb5pMXKXg');
+});
+
+test('updateDayPlanInSchedule supports editing individual days to custom workouts or rest days', () => {
+  const base = createDefaultSchedule(); // Mon(1), Wed(3), Fri(5)
+  // Turn Tuesday(2) from rest day into custom workout
+  const addedTue = updateDayPlanInSchedule(base, 2, {
+    day: 2,
+    muscleGroup: '화요일 등 집중',
+    exercises: [
+      {
+        id: 'tue_1',
+        name: '랫풀다운',
+        sets: 4,
+        reps: '10회',
+        breathingTip: '당길 때 날숨',
+      },
+    ],
+  });
+  assert.equal(addedTue.preset, 'custom');
+  assert.equal(addedTue.weeklyTargetCount, 4);
+  assert.equal(addedTue.plansByDay[2]?.muscleGroup, '화요일 등 집중');
+  assert.ok(addedTue.activeDays.includes(2));
+
+  // Turn Friday(5) into rest day
+  const restFri = updateDayPlanInSchedule(addedTue, 5, null);
+  assert.equal(restFri.weeklyTargetCount, 3);
+  assert.equal(restFri.plansByDay[5], undefined);
+  assert.ok(!restFri.activeDays.includes(5));
+  assert.equal(restFri.plansByDay[2]?.muscleGroup, '화요일 등 집중');
 });

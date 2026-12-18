@@ -28,7 +28,7 @@ const TABS: Array<{ id: AppTab; label: string; icon: string }> = [
 ];
 
 const AppShell: React.FC = () => {
-  const { isHydrated } = useApp();
+  const { isHydrated, activePersona } = useApp();
   const [activeTab, setActiveTab] = useState<AppTab>('home');
 
   if (!isHydrated) {
@@ -60,10 +60,22 @@ const AppShell: React.FC = () => {
               <Pressable
                 key={tab.id}
                 onPress={() => setActiveTab(tab.id)}
-                style={[styles.tabItem, active && styles.tabItemActive]}
+                style={[
+                  styles.tabItem,
+                  active && {
+                    backgroundColor: `${activePersona.accentColor}24`,
+                    borderWidth: 1,
+                    borderColor: `${activePersona.accentColor}66`,
+                  },
+                ]}
               >
                 <Text style={styles.tabIcon}>{tab.icon}</Text>
-                <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    active && { color: activePersona.accentColor },
+                  ]}
+                >
                   {tab.label}
                 </Text>
               </Pressable>
