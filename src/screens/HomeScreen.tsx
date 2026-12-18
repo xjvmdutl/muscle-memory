@@ -59,6 +59,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
   const todayLog = state.workoutLogs.find((l) => l.date === todayKey);
 
   const [cheerText, setCheerText] = useState<string>(activePersona.catchphrase);
+  const [cheerError, setCheerError] = useState<string | null>(null);
   const [cheerLoading, setCheerLoading] = useState(false);
   const [reportLoading, setReportLoading] = useState(false);
   const [activeReport, setActiveReport] = useState<WeeklyReport | null>(
@@ -119,6 +120,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
 
   const handleRefreshCheer = async () => {
     setCheerLoading(true);
+    setCheerError(null);
     try {
       const res = await generateDailyCheerWithAI({
         config: aiConfig,
@@ -127,8 +129,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
       });
       setCheerText(res.text);
     } catch (err) {
-      setCheerText(
-        err instanceof Error ? err.message : activePersona.catchphrase
+      setCheerError(
+        err instanceof Error
+          ? err.message
+          : '네트워크 또는 AI 연결 상태를 확인해주세요.'
       );
     } finally {
       setCheerLoading(false);
@@ -280,6 +284,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
           ]}
         >
           <Text style={styles.speechText}>“{cheerText}”</Text>
+          {cheerError ? (
+            <Text style={styles.cheerErrorText}>⚠️ {cheerError}</Text>
+          ) : null}
         </View>
 
         <View style={styles.personaActions}>
@@ -726,6 +733,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.2,
   },
   speechText: { color: colors.text, fontSize: 14, lineHeight: 22, fontWeight: '600' },
+  cheerErrorText: {
+    color: colors.warning,
+    fontSize: 11,
+    marginTop: 6,
+    lineHeight: 16,
+  },
   personaActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   heroChatBtn: {
     flex: 1.2,

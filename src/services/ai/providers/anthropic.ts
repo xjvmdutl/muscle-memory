@@ -16,7 +16,8 @@ export async function callAnthropic(
   config: AIProviderConfig,
   req: AICompletionRequest
 ): Promise<AICompletionResponse> {
-  if (!config.apiKey.trim()) {
+  const cleanKey = config.apiKey.replace(/^Bearer\s+/i, '').replace(/[^\x21-\x7E]/g, '').replace(/["'`]/g, '');
+  if (!cleanKey) {
     throw new Error('Anthropic API 키가 입력되지 않았습니다. 설정에서 키를 입력해주세요.');
   }
 
@@ -58,7 +59,7 @@ export async function callAnthropic(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-api-key': config.apiKey.trim(),
+      'x-api-key': cleanKey,
       'anthropic-version': '2023-06-01',
       'anthropic-dangerous-direct-browser-access': 'true',
     },

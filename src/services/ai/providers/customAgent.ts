@@ -41,8 +41,9 @@ export async function callCustomAgent(
     'Content-Type': 'application/json',
     ...extraHeaders,
   };
-  if (config.apiKey.trim()) {
-    headers.Authorization = `Bearer ${config.apiKey.trim()}`;
+  const cleanKey = config.apiKey.replace(/^Bearer\s+/i, '').replace(/[^\x21-\x7E]/g, '').replace(/["'`]/g, '');
+  if (cleanKey) {
+    headers.Authorization = `Bearer ${cleanKey}`;
   }
 
   const baseMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: unknown }> = [

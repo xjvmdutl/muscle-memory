@@ -20,7 +20,8 @@ export async function callGemini(
 ): Promise<AICompletionResponse> {
   const cleanKey = config.apiKey
     .replace(/^Bearer\s+/i, '')
-    .replace(/[\s"'`]/g, '');
+    .replace(/[^\x21-\x7E]/g, '')
+    .replace(/["'`]/g, '');
 
   if (!cleanKey) {
     throw new Error('Gemini API 키가 입력되지 않았습니다. 설정에서 키를 입력해주세요.');
@@ -29,7 +30,7 @@ export async function callGemini(
   const model = config.model.trim() || 'gemini-2.5-flash';
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
-  )}:generateContent`;
+  )}:generateContent?key=${encodeURIComponent(cleanKey)}`;
 
   const contents: GeminiContent[] = [];
 
@@ -79,7 +80,6 @@ export async function callGemini(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-goog-api-key': cleanKey,
     },
     body: JSON.stringify(body),
   });

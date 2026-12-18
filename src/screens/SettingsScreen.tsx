@@ -140,7 +140,8 @@ export const SettingsScreen: React.FC = () => {
   const handleSaveKey = async (rawKey: string) => {
     const cleaned = rawKey
       .replace(/^Bearer\s+/i, '')
-      .replace(/[\s"'`]/g, '');
+      .replace(/[^\x21-\x7E]/g, '')
+      .replace(/["'`]/g, '');
 
     let nextProvider = aiConfig.provider;
     let nextModel = aiConfig.model;

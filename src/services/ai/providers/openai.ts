@@ -9,7 +9,8 @@ export async function callOpenAI(
   config: AIProviderConfig,
   req: AICompletionRequest
 ): Promise<AICompletionResponse> {
-  if (!config.apiKey.trim()) {
+  const cleanKey = config.apiKey.replace(/^Bearer\s+/i, '').replace(/[^\x21-\x7E]/g, '').replace(/["'`]/g, '');
+  if (!cleanKey) {
     throw new Error('OpenAI API 키가 입력되지 않았습니다. 설정에서 키를 입력해주세요.');
   }
 
@@ -57,7 +58,7 @@ export async function callOpenAI(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${config.apiKey.trim()}`,
+      Authorization: `Bearer ${cleanKey}`,
     },
     body: JSON.stringify(payload),
   });
