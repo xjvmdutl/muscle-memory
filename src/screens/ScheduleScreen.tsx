@@ -12,6 +12,14 @@ import { colors, radii, spacing } from '../theme/tokens';
 import { useApp } from '../store/AppContext';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Primitives';
 import { ExternalAIHandoffBar } from '../components/ExternalAIHandoffBar';
+import { ExerciseVideoModal } from '../components/ExerciseVideoModal';
+import {
+  EXERCISE_VIDEOS,
+  ExerciseVideoGuide,
+  findExerciseVideo,
+  MUSCLE_CATEGORIES,
+  MuscleCategory,
+} from '../data/exerciseVideos';
 import { DayOfWeek, SplitPresetId } from '../types';
 import {
   DAY_LABELS_KO,
@@ -56,6 +64,21 @@ export const ScheduleScreen: React.FC = () => {
   const [pivoting, setPivoting] = useState(false);
   const [pivotMsg, setPivotMsg] = useState<string | null>(null);
   const [reminderStatus, setReminderStatus] = useState<string | null>(null);
+  const [videoCategory, setVideoCategory] = useState<'all' | MuscleCategory>('all');
+  const [activeVideo, setActiveVideo] = useState<{
+    exerciseName: string;
+    breathingTip?: string;
+    setsReps?: string;
+    guide: ExerciseVideoGuide | null;
+  } | null>(null);
+
+  const filteredVideos = useMemo(
+    () =>
+      videoCategory === 'all'
+        ? EXERCISE_VIDEOS
+        : EXERCISE_VIDEOS.filter((v) => v.category === videoCategory),
+    [videoCategory]
+  );
 
   const weekRange = useMemo(() => getCurrentWeekRange(todayKey), [todayKey]);
   const completedDatesSet = useMemo(
@@ -311,33 +334,56 @@ export const ScheduleScreen: React.FC = () => {
 
         {activeExercises.length > 0 ? (
           <View style={styles.exerciseList}>
-            {activeExercises.map((ex) => (
-              <Pressable
-                key={ex.id}
-                onPress={() =>
-                  toggleTodayExercise(
-                    todayKey,
-                    ex.id,
-                    activeMuscle ?? '오늘 운동',
-                    activeExercises
-                  )
-                }
-                style={[styles.exRow, ex.completed && styles.exRowDone]}
-              >
-                <View style={[styles.checkbox, ex.completed && styles.checkboxDone]}>
-                  {ex.completed ? <Text style={styles.checkMark}>✓</Text> : null}
+            {activeExercises.map((ex) => {
+              const videoGuide = findExerciseVideo(ex.name);
+              return (
+                <View
+                  key={ex.id}
+                  style={[styles.exRow, ex.completed && styles.exRowDone]}
+                >
+                  <Pressable
+                    onPress={() =>
+                      toggleTodayExercise(
+                        todayKey,
+                        ex.id,
+                        activeMuscle ?? '오늘 운동',
+                        activeExercises
+                      )
+                    }
+                    style={styles.exMainPress}
+                  >
+                    <View style={[styles.checkbox, ex.completed && styles.checkboxDone]}>
+                      {ex.completed ? <Text style={styles.checkMark}>✓</Text> : null}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.exName, ex.completed && styles.exNameDone]}>
+                        {ex.name}
+                      </Text>
+                      <Text style={styles.exMeta}>
+                        {ex.sets}세트 × {ex.reps}
+                      </Text>
+                      <Text style={styles.exBreath}>🫁 {ex.breathingTip}</Text>
+                    </View>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() =>
+                      setActiveVideo({
+                        exerciseName: ex.name,
+                        breathingTip: ex.breathingTip,
+                        setsReps: `${ex.sets}세트 × ${ex.reps}`,
+                        guide: videoGuide,
+                      })
+                    }
+                    style={styles.videoPillBtn}
+                  >
+                    <Text style={styles.videoPillText}>
+                      {videoGuide ? '▶ 운동법 영상' : '🔍 영상 검색'}
+                    </Text>
+                  </Pressable>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.exName, ex.completed && styles.exNameDone]}>
-                    {ex.name}
-                  </Text>
-                  <Text style={styles.exMeta}>
-                    {ex.sets}세트 × {ex.reps}
-                  </Text>
-                  <Text style={styles.exBreath}>🫁 {ex.breathingTip}</Text>
-                </View>
-              </Pressable>
-            ))}
+              );
+            })}
 
             <Button
               title={todayLog?.completed ? '오늘 운동 완료 취소' : '오늘 운동 전체 완료 ✓'}
@@ -434,6 +480,68 @@ export const ScheduleScreen: React.FC = () => {
           })}
         </View>
       </Card>
+      {/* Full 27-Exercise Video Guide Library */}
+      <Card>
+        <SectionHeader
+          title="🎬 운동법 가이드 영상 27종"
+          subtitle="종목을 누르면 앱 안에서 바로 자세 쇼츠를 볼 수 있어요"
+        />
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.catRow}
+        >
+          {MUSCLE_CATEGORIES.map((cat) => {
+            const active = videoCategory === cat.id;
+            return (
+              <Pressable
+                key={cat.id}
+                onPress={() => setVideoCategory(cat.id)}
+                style={[styles.catChip, active && styles.catChipActive]}
+              >
+                <Text
+                  style={[styles.catChipText, active && styles.catChipTextActive]}
+                >
+                  {cat.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        <View style={styles.videoGrid}>
+          {filteredVideos.map((vid) => (
+            <Pressable
+              key={vid.id}
+              onPress={() =>
+                setActiveVideo({
+                  exerciseName: vid.name,
+                  guide: vid,
+                })
+              }
+              style={styles.videoGridItem}
+            >
+              <Text style={styles.videoGridNum}>
+                {String(vid.number).padStart(2, '0')} · {vid.categoryLabel}
+              </Text>
+              <Text style={styles.videoGridName} numberOfLines={1}>
+                {vid.name}
+              </Text>
+              <Text style={styles.videoGridPlay}>▶ 쇼츠 보기</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Card>
+
+      <ExerciseVideoModal
+        visible={Boolean(activeVideo)}
+        exerciseName={activeVideo?.exerciseName ?? ''}
+        breathingTip={activeVideo?.breathingTip}
+        setsReps={activeVideo?.setsReps}
+        guide={activeVideo?.guide ?? null}
+        onClose={() => setActiveVideo(null)}
+      />
     </ScrollView>
   );
 };
@@ -511,16 +619,66 @@ const styles = StyleSheet.create({
   cheerText: { color: colors.text, fontSize: 13, lineHeight: 20 },
   exerciseList: { gap: 10 },
   exRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
     backgroundColor: colors.surfaceElevated,
     borderRadius: radii.md,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: colors.surfaceBorder,
+    gap: 10,
+  },
+  exMainPress: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
   },
   exRowDone: { opacity: 0.65, borderColor: colors.success },
+  videoPillBtn: {
+    alignSelf: 'flex-start',
+    marginLeft: 34,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radii.full,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  videoPillText: {
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  catRow: { gap: 6, paddingBottom: spacing.md },
+  catChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+  },
+  catChipActive: {
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primary,
+  },
+  catChipText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  catChipTextActive: { color: colors.primary, fontWeight: '800' },
+  videoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  videoGridItem: {
+    width: '48%',
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+    padding: spacing.sm,
+    gap: 3,
+  },
+  videoGridNum: { color: colors.textMuted, fontSize: 10, fontWeight: '700' },
+  videoGridName: { color: colors.text, fontSize: 13, fontWeight: '800' },
+  videoGridPlay: { color: colors.primary, fontSize: 11, fontWeight: '700', marginTop: 2 },
   checkbox: {
     width: 22,
     height: 22,

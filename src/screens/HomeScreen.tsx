@@ -18,6 +18,8 @@ import {
   SectionHeader,
 } from '../components/ui/Primitives';
 import { MuscleGrass } from '../components/MuscleGrass';
+import { ExerciseVideoModal } from '../components/ExerciseVideoModal';
+import { ExerciseVideoGuide, findExerciseVideo } from '../data/exerciseVideos';
 import {
   formatDateKey,
   formatKoreanDate,
@@ -60,6 +62,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
     state.weeklyReports[0] ?? null
   );
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [activeVideo, setActiveVideo] = useState<{
+    exerciseName: string;
+    breathingTip?: string;
+    setsReps?: string;
+    guide: ExerciseVideoGuide | null;
+  } | null>(null);
 
   const aiConnected = isAIConfigured(aiConfig) && !aiConfig.demoMode;
 
@@ -255,12 +263,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
                 <Text style={styles.muscleTitle}>
                   {todayLog?.muscleGroup ?? todayPlan?.muscleGroup}
                 </Text>
-                <Text style={styles.exercisePreview}>
-                  {(todayLog?.exercises ?? todayPlan?.exercises ?? [])
-                    .slice(0, 3)
-                    .map((e) => e.name)
-                    .join(' · ')}
-                </Text>
+                <View style={styles.exerciseVideoChips}>
+                  {(todayLog?.exercises ?? todayPlan?.exercises ?? []).map((ex) => {
+                    const guide = findExerciseVideo(ex.name);
+                    return (
+                      <Pressable
+                        key={ex.id}
+                        onPress={() =>
+                          setActiveVideo({
+                            exerciseName: ex.name,
+                            breathingTip: ex.breathingTip,
+                            setsReps: `${ex.sets}세트 × ${ex.reps}`,
+                            guide,
+                          })
+                        }
+                        style={styles.exerciseVideoChip}
+                      >
+                        <Text style={styles.exerciseVideoChipText}>
+                          ▶ {ex.name.split('(')[0].trim()}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
             </View>
 
@@ -487,6 +512,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
           </View>
         </View>
       </Modal>
+      <ExerciseVideoModal
+        visible={Boolean(activeVideo)}
+        exerciseName={activeVideo?.exerciseName ?? ''}
+        breathingTip={activeVideo?.breathingTip}
+        setsReps={activeVideo?.setsReps}
+        guide={activeVideo?.guide ?? null}
+        onClose={() => setActiveVideo(null)}
+      />
     </ScrollView>
   );
 };
@@ -556,6 +589,25 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 13,
     marginTop: 4,
+  },
+  exerciseVideoChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 10,
+  },
+  exerciseVideoChip: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radii.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  exerciseVideoChipText: {
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: '700',
   },
   rowButtons: { flexDirection: 'row', gap: spacing.sm },
   restBox: {

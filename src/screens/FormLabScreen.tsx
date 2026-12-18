@@ -14,6 +14,8 @@ import { colors, radii, spacing } from '../theme/tokens';
 import { useApp } from '../store/AppContext';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Primitives';
 import { ExternalAIHandoffBar } from '../components/ExternalAIHandoffBar';
+import { ExerciseVideoModal } from '../components/ExerciseVideoModal';
+import { findExerciseVideo } from '../data/exerciseVideos';
 import { COMMON_EXERCISES } from '../utils/splits';
 import { analyzeWorkoutFormWithAI } from '../services/ai/client';
 import { createId, formatDateKey } from '../utils/date';
@@ -28,6 +30,10 @@ export const FormLabScreen: React.FC = () => {
   const [videoDurationMs, setVideoDurationMs] = useState<number | undefined>(undefined);
   const [analyzing, setAnalyzing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [guideModalOpen, setGuideModalOpen] = useState(false);
+
+  const selectedExerciseName = customExercise.trim() || exerciseName;
+  const matchedGuide = findExerciseVideo(selectedExerciseName);
 
   const handlePickVideo = async (useCamera: boolean) => {
     try {
@@ -185,6 +191,17 @@ export const FormLabScreen: React.FC = () => {
           placeholderTextColor={colors.textMuted}
           style={styles.input}
         />
+
+        {matchedGuide ? (
+          <Pressable
+            onPress={() => setGuideModalOpen(true)}
+            style={styles.refVideoBtn}
+          >
+            <Text style={styles.refVideoText}>
+              ▶ {matchedGuide.name} 모범 자세 쇼츠 먼저 보기
+            </Text>
+          </Pressable>
+        ) : null}
 
         <Text style={[styles.fieldLabel, { marginTop: spacing.md }]}>
           2. 운동 영상 업로드 (측면 45도 5~15초 권장)
@@ -361,6 +378,12 @@ export const FormLabScreen: React.FC = () => {
           </Card>
         ))
       )}
+      <ExerciseVideoModal
+        visible={guideModalOpen}
+        exerciseName={selectedExerciseName}
+        guide={matchedGuide}
+        onClose={() => setGuideModalOpen(false)}
+      />
     </ScrollView>
   );
 };
@@ -397,6 +420,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   videoActions: { flexDirection: 'row', gap: spacing.sm },
+  refVideoBtn: {
+    marginTop: spacing.sm,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    alignItems: 'center',
+  },
+  refVideoText: { color: colors.primary, fontSize: 12, fontWeight: '800' },
   videoSelected: {
     marginTop: spacing.sm,
     flexDirection: 'row',

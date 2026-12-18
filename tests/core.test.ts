@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateMacroTargets, remainingMacros, sumMacros } from '../src/utils/nutrition';
-import { buildPlansFromPreset, createDefaultSchedule, getSuggestedDays } from '../src/utils/splits';
+import {
+  buildPlansFromPreset,
+  COMMON_EXERCISES,
+  createDefaultSchedule,
+  getSuggestedDays,
+  SPLIT_TEMPLATES,
+} from '../src/utils/splits';
+import { EXERCISE_VIDEOS, findExerciseVideo } from '../src/data/exerciseVideos';
 import { extractJsonObject } from '../src/utils/jsonParser';
 import { buildMuscleMemoryContext } from '../src/utils/memoryBuilder';
 import { BUILT_IN_PERSONAS, formatPersonaTemplate, getPersonaById } from '../src/personas/builtInPersonas';
@@ -161,4 +168,31 @@ test('mealPattern learns eating times from accumulated logs and builds concrete 
   assert.equal(rec.scheduledTimeText, '12:40');
   assert.ok(rec.concreteMenu.includes('닭가슴살'));
   assert.ok(rec.personaPitch.includes('12:40'));
+});
+
+test('all 27 exercise videos are unique and match every exercise across all splits & Form Lab', () => {
+  assert.equal(EXERCISE_VIDEOS.length, 27);
+  const uniqueIds = new Set(EXERCISE_VIDEOS.map((v) => v.videoId));
+  assert.equal(uniqueIds.size, 27);
+
+  for (const tpl of SPLIT_TEMPLATES) {
+    for (const day of tpl.cycle) {
+      for (const ex of day.exercises) {
+        const match = findExerciseVideo(ex.name);
+        assert.ok(match, `Missing video match for split exercise: ${ex.name}`);
+      }
+    }
+  }
+
+  for (const exName of COMMON_EXERCISES) {
+    const match = findExerciseVideo(exName);
+    assert.ok(match, `Missing video match for common exercise: ${exName}`);
+  }
+
+  // Verify specific disambiguation
+  assert.equal(findExerciseVideo('불가리안 스플릿 스쿼트')?.videoId, 'ms7R7xb7cxw');
+  assert.equal(findExerciseVideo('덤벨 벤치프레스')?.videoId, 'EEV3rWVBgnc');
+  assert.equal(findExerciseVideo('바벨 벤치프레스')?.videoId, 'TK6Z_5u2wJw');
+  assert.equal(findExerciseVideo('루마니안 데드리프트')?.videoId, '7iy2XhMlrFU');
+  assert.equal(findExerciseVideo('컨벤셔널 데드리프트 (또는 랙풀)')?.videoId, 'nwUb5pMXKXg');
 });
