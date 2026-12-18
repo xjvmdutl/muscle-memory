@@ -10,6 +10,7 @@ import {
   AIProviderConfig,
   BodyProfile,
   ChatMessage,
+  CoachMemory,
   FormAnalysisRecord,
   MealEntry,
   MuscleMemoryState,
@@ -55,6 +56,9 @@ interface AppContextValue {
   toggleWorkoutCompleted: (dateKey: string, muscleGroup: string, exercises: PlannedExercise[], coachCheer?: string) => void;
   addChatMessage: (message: ChatMessage) => void;
   clearChat: () => void;
+  updateChatMessage: (id: string, patch: Partial<ChatMessage>) => void;
+  addCoachMemory: (memory: CoachMemory) => void;
+  deleteCoachMemory: (id: string) => void;
   addWeeklyReport: (report: WeeklyReport) => void;
   completeOnboarding: () => void;
   exportBackup: () => string;
@@ -259,6 +263,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setState((prev) => ({ ...prev, chatMessages: [] }));
   }, []);
 
+  const updateChatMessage = useCallback((id: string, patch: Partial<ChatMessage>) => {
+    setState((prev) => ({
+      ...prev,
+      chatMessages: prev.chatMessages.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+    }));
+  }, []);
+
+  const addCoachMemory = useCallback((memory: CoachMemory) => {
+    setState((prev) => {
+      const existing = prev.coachMemories ?? [];
+      if (existing.some((m) => m.fact === memory.fact)) return prev;
+      return { ...prev, coachMemories: [memory, ...existing].slice(0, 40) };
+    });
+  }, []);
+
+  const deleteCoachMemory = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      coachMemories: (prev.coachMemories ?? []).filter((m) => m.id !== id),
+    }));
+  }, []);
+
   const addWeeklyReport = useCallback((report: WeeklyReport) => {
     setState((prev) => ({
       ...prev,
@@ -313,6 +339,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       toggleWorkoutCompleted,
       addChatMessage,
       clearChat,
+      updateChatMessage,
+      addCoachMemory,
+      deleteCoachMemory,
       addWeeklyReport,
       completeOnboarding,
       exportBackup,
@@ -340,6 +369,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       toggleWorkoutCompleted,
       addChatMessage,
       clearChat,
+      updateChatMessage,
+      addCoachMemory,
+      deleteCoachMemory,
       addWeeklyReport,
       completeOnboarding,
       exportBackup,

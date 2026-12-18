@@ -1,5 +1,6 @@
 import {
   AIProviderConfig,
+  ChatMessage,
   FormCue,
   Macros,
   MealSlot,
@@ -11,6 +12,12 @@ import {
 import { createId, formatDateKey, getCurrentWeekRange, getDayOfWeek } from '../../utils/date';
 import { extractJsonObject } from '../../utils/jsonParser';
 import { buildMuscleMemoryContext } from '../../utils/memoryBuilder';
+import {
+  buildChatHistory,
+  buildCoachActionInstructions,
+  parseCoachReply,
+  ParsedCoachReply,
+} from '../../utils/coachChat';
 import { calculateMacroTargets, remainingMacros, sumMacros } from '../../utils/nutrition';
 import {
   buildProactiveMealRecommendation,
@@ -577,8 +584,11 @@ export async function sendCoachChatWithAI(params: {
   config: AIProviderConfig;
   state: MuscleMemoryState;
   persona: TrainerPersona;
+  /** Prior messages, NOT including the message being sent now */
+  priorMessages: ChatMessage[];
+  personaNameById: (id: string) => string | undefined;
   userMessage: string;
-}): Promise<{ text: string; isDemo: boolean }> {
+}): Promise<ParsedCoachReply & { isDemo: boolean }> {
   const todayKey = formatDateKey();
   const todayDow = getDayOfWeek(todayKey);
   const todayMuscle = params.state.schedule.plansByDay[todayDow]?.muscleGroup ?? '회복일';
@@ -590,27 +600,37 @@ export async function sendCoachChatWithAI(params: {
         persona: params.persona,
         todayMuscle,
       }),
+      actions: [],
+      suggestions: ['오늘 루틴 알려줘', '단백질 뭐 먹지?', '설정은 어디서 해?'],
       isDemo: true,
     };
   }
 
   const memory = buildMuscleMemoryContext(params.state, todayKey);
-  const recentHistory = params.state.chatMessages.slice(-8).map((m) => ({
-    role: m.role,
-    content: m.content,
-  }));
+  const history = buildChatHistory(
+    params.priorMessages,
+    params.persona,
+    params.personaNameById
+  );
+  const now = new Date();
+  const timeLine = `현재 시각: ${todayKey} ${String(now.getHours()).padStart(2, '0')}:${String(
+    now.getMinutes()
+  ).padStart(2, '0')}`;
 
   const res = await runAICompletion(params.config, {
     systemPrompt: `${params.persona.systemPrompt}
 
 ${memory}
+${timeLine}
 
-사용자의 몸 상태, 식단, 운동 일정을 기억하고 있는 전담 퍼스널 트레이너로서 답변하세요. 자세·호흡 질문에는 실행 가능한 구체적인 큐잉을 주세요.`,
-    history: recentHistory,
+사용자의 몸 상태, 식단, 운동 일정을 기억하고 있는 전담 퍼스널 트레이너로서 캐릭터를 유지하며 대화하세요. 자세·호흡 질문에는 실행 가능한 구체적인 큐잉을 주세요.
+
+${buildCoachActionInstructions()}`,
+    history,
     userPrompt: params.userMessage,
-    maxTokens: 1000,
-    temperature: 0.7,
+    maxTokens: 2048,
+    temperature: 0.8,
   });
 
-  return { text: res.text, isDemo: false };
+  return { ...parseCoachReply(res.text), isDemo: false };
 }

@@ -105,6 +105,7 @@ test('buildMuscleMemoryContext injects injuries, body notes, and schedule', () =
     formAnalyses: [],
     workoutLogs: [],
     chatMessages: [],
+    coachMemories: [{ id: 'm1', fact: '우유 마시면 배가 아픔', createdAt: '2026-01-01' }],
     weeklyReports: [],
     hasCompletedOnboarding: true,
   };
@@ -114,6 +115,7 @@ test('buildMuscleMemoryContext injects injuries, body notes, and schedule', () =
   assert.ok(ctx.includes('대퇴골 길음'));
   assert.ok(ctx.includes('오른쪽 어깨 주의'));
   assert.ok(ctx.includes('주 3회'));
+  assert.ok(ctx.includes('우유 마시면 배가 아픔'));
 });
 
 test('built-in personas include extreme gym coach + templates + 12-week grass grid', () => {
@@ -225,4 +227,73 @@ test('updateDayPlanInSchedule supports editing individual days to custom workout
   assert.equal(restFri.plansByDay[5], undefined);
   assert.ok(!restFri.activeDays.includes(5));
   assert.equal(restFri.plansByDay[2]?.muscleGroup, '화요일 등 집중');
+});
+
+import {
+  buildChatHistory,
+  buildCoachCheckIn,
+  COACH_META_MARKER,
+  parseCoachReply,
+} from '../src/utils/coachChat';
+import type { ChatMessage } from '../src/types';
+
+test('parseCoachReply splits visible text from actions + suggestions and sanitizes them', () => {
+  const raw = `좋아요! 닭가슴살 샐러드 기록해둘게요.\n${COACH_META_MARKER}{"actions":[{"type":"log_meal","slot":"lunch","title":"닭가슴살 샐러드","calories":420,"protein":38,"carbs":20,"fat":12},{"type":"remember","fact":"우유 마시면 배가 아픔"},{"type":"hack"}],"suggestions":["저녁 추천해줘","고마워","오늘 하체 맞지?","4번째"]}`;
+  const parsed = parseCoachReply(raw);
+  assert.equal(parsed.text, '좋아요! 닭가슴살 샐러드 기록해둘게요.');
+  assert.equal(parsed.actions.length, 2);
+  assert.deepEqual(parsed.actions[0], {
+    type: 'log_meal', slot: 'lunch', title: '닭가슴살 샐러드', calories: 420, protein: 38, carbs: 20, fat: 12,
+  });
+  assert.equal(parsed.suggestions.length, 3);
+
+  const plain = parseCoachReply('그냥 답변');
+  assert.equal(plain.text, '그냥 답변');
+  assert.equal(plain.actions.length, 0);
+
+  const broken = parseCoachReply(`답변\n${COACH_META_MARKER}{not json`);
+  assert.equal(broken.text, '답변');
+  assert.equal(broken.actions.length, 0);
+});
+
+test('buildChatHistory drops errors, labels other trainers, starts with user and ends on assistant', () => {
+  const persona = BUILT_IN_PERSONAS[0];
+  const other = BUILT_IN_PERSONAS[1];
+  const base = { createdAt: new Date().toISOString() };
+  const msgs: ChatMessage[] = [
+    { id: '1', role: 'assistant', content: '체크인', personaId: persona.id, ...base },
+    { id: '2', role: 'user', content: '안녕', personaId: persona.id, ...base },
+    { id: '3', role: 'assistant', content: '⚠️ 실패', personaId: persona.id, isError: true, ...base },
+    { id: '4', role: 'user', content: '다시', personaId: persona.id, ...base },
+    { id: '5', role: 'assistant', content: '반가워요', personaId: other.id, ...base },
+    { id: '6', role: 'user', content: '고마워', personaId: persona.id, ...base },
+  ];
+  const turns = buildChatHistory(msgs, persona, (id) => (id === other.id ? other.name : undefined));
+  assert.equal(turns[0].role, 'user');
+  assert.equal(turns[turns.length - 1].role, 'assistant');
+  assert.ok(turns.every((t) => !t.content.includes('⚠️')));
+  assert.ok(turns.some((t) => t.content.includes(`(이전 트레이너 ${other.name}의 답변)`)));
+  for (let i = 1; i < turns.length; i++) assert.ok(turns[i].role !== turns[i - 1].role);
+});
+
+test('buildCoachCheckIn produces context-aware greeting and quick replies', () => {
+  const state: MuscleMemoryState = {
+    profile: { nickname: '준호', heightCm: 178, weightKg: 75, age: 30, sex: 'male', goal: 'cut', experience: 'intermediate', bodyNotes: '', injuries: '' },
+    selectedPersonaId: BUILT_IN_PERSONAS[0].id,
+    customPersonas: [],
+    schedule: createDefaultSchedule(),
+    meals: [],
+    formAnalyses: [],
+    workoutLogs: [],
+    chatMessages: [],
+    coachMemories: [],
+    weeklyReports: [],
+    hasCompletedOnboarding: true,
+  };
+  const persona = BUILT_IN_PERSONAS[0];
+  const evening = new Date(2026, 11, 16, 20, 0); // Wednesday evening
+  const res = buildCoachCheckIn(state, persona, evening);
+  assert.ok(res.text.startsWith(persona.emoji));
+  assert.ok(res.text.includes('기록'));
+  assert.ok(res.suggestions.length > 0 && res.suggestions.length <= 3);
 });

@@ -142,6 +142,14 @@ export interface WorkoutLog {
   completedAt?: string;
 }
 
+export interface ChatAppliedAction {
+  kind: 'meal' | 'workout' | 'memory';
+  label: string;
+  /** Id of the created meal / memory so the user can undo it */
+  refId?: string;
+  undone?: boolean;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -149,6 +157,18 @@ export interface ChatMessage {
   personaId: string;
   createdAt: string;
   isDemo?: boolean;
+  /** Failed AI call notices — shown but never sent back as history */
+  isError?: boolean;
+  /** Local proactive check-in from the trainer */
+  isCheckIn?: boolean;
+  actions?: ChatAppliedAction[];
+  suggestions?: string[];
+}
+
+export interface CoachMemory {
+  id: string;
+  fact: string;
+  createdAt: string;
 }
 
 export interface WeeklyReport {
@@ -176,6 +196,8 @@ export interface MuscleMemoryState {
   formAnalyses: FormAnalysisRecord[];
   workoutLogs: WorkoutLog[];
   chatMessages: ChatMessage[];
+  /** Facts the trainer learned in chat and keeps remembering */
+  coachMemories: CoachMemory[];
   weeklyReports: WeeklyReport[];
   hasCompletedOnboarding: boolean;
 }

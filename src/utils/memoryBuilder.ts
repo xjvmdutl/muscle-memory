@@ -1,6 +1,7 @@
 import { MuscleMemoryState } from '../types';
 import { DAY_LABELS_KO, formatDateKey, getCurrentWeekRange, getDayOfWeek } from './date';
 import { calculateMacroTargets, GOAL_LABELS, sumMacros } from './nutrition';
+import { buildCoachMemoryLines } from './coachChat';
 
 /**
  * Compiles the user's "MuscleMemory" — a compact, structured context snapshot
@@ -61,6 +62,9 @@ export function buildMuscleMemoryContext(
       .join(' | ');
     lines.push(`최근 영상 자세 분석: ${formSummary}`);
   }
+
+  const memoryLines = buildCoachMemoryLines(state.coachMemories);
+  if (memoryLines) lines.push(memoryLines);
 
   lines.push('=====================================');
   return lines.join('\n');
