@@ -232,8 +232,10 @@ test('updateDayPlanInSchedule supports editing individual days to custom workout
 import {
   buildChatHistory,
   buildCoachCheckIn,
+  cleanTextForSpeech,
   COACH_META_MARKER,
   parseCoachReply,
+  visibleStreamText,
 } from '../src/utils/coachChat';
 import type { ChatMessage } from '../src/types';
 
@@ -296,4 +298,37 @@ test('buildCoachCheckIn produces context-aware greeting and quick replies', () =
   assert.ok(res.text.startsWith(persona.emoji));
   assert.ok(res.text.includes('기록'));
   assert.ok(res.suggestions.length > 0 && res.suggestions.length <= 3);
+});
+
+test('parseCoachReply accepts schedule actions and rejects invalid ones', () => {
+  const raw = `바꿨어요!\n${COACH_META_MARKER}${JSON.stringify({
+    actions: [
+      { type: 'change_today_workout', muscleGroup: '상체', exercises: [{ name: '벤치프레스', sets: 4, reps: '8회', breathingTip: '밀 때 날숨' }, { name: '' }] },
+      { type: 'set_weekly_day', day: 3, rest: true },
+      { type: 'set_weekly_day', day: 9, muscleGroup: '등' },
+      { type: 'set_weekly_day', day: 5, rest: false, muscleGroup: '' },
+      { type: 'change_today_workout', muscleGroup: '하체', exercises: [] },
+    ],
+    suggestions: [],
+  })}`;
+  const parsed = parseCoachReply(raw);
+  assert.equal(parsed.actions.length, 2);
+  const today = parsed.actions[0];
+  assert.ok(today.type === 'change_today_workout' && today.exercises.length === 1);
+  const weekly = parsed.actions[1];
+  assert.ok(weekly.type === 'set_weekly_day' && weekly.day === 3 && weekly.rest === true);
+});
+
+test('visibleStreamText hides the meta block even when the marker arrives in pieces', () => {
+  assert.equal(visibleStreamText('안녕하세요'), '안녕하세요');
+  assert.equal(visibleStreamText('안녕하세요\n[[MM'), '안녕하세요');
+  assert.equal(visibleStreamText('안녕하세요\n[[MM_META]]{"actions"'), '안녕하세요');
+  assert.equal(visibleStreamText('배열 [1]'), '배열 [1]');
+});
+
+test('cleanTextForSpeech removes emoji and markdown', () => {
+  const out = cleanTextForSpeech('🔥 **오늘은 하체!** 💪 화이팅');
+  assert.ok(!out.includes('*'));
+  assert.ok(!out.includes('🔥') && !out.includes('💪'));
+  assert.ok(out.includes('오늘은 하체!'));
 });

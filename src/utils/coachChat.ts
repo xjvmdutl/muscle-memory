@@ -1,6 +1,7 @@
 import {
   ChatMessage,
   CoachMemory,
+  DayOfWeek,
   MealSlot,
   MuscleMemoryState,
   TrainerPersona,
@@ -22,7 +23,42 @@ export type CoachAction =
       fat: number;
     }
   | { type: 'complete_workout' }
-  | { type: 'remember'; fact: string };
+  | { type: 'remember'; fact: string }
+  | { type: 'change_today_workout'; muscleGroup: string; exercises: CoachExercise[] }
+  | {
+      type: 'set_weekly_day';
+      day: DayOfWeek;
+      rest: boolean;
+      muscleGroup: string;
+      exercises: CoachExercise[];
+    };
+
+export interface CoachExercise {
+  name: string;
+  sets: number;
+  reps: string;
+  breathingTip: string;
+}
+
+function sanitizeExercises(raw: unknown): CoachExercise[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((e) => {
+      const ex = (e ?? {}) as Record<string, unknown>;
+      const name = String(ex.name ?? '').trim().slice(0, 40);
+      if (!name) return null;
+      const sets = Math.round(Number(ex.sets));
+      return {
+        name,
+        sets: Number.isFinite(sets) && sets > 0 ? Math.min(sets, 10) : 3,
+        reps: String(ex.reps ?? '10회').trim().slice(0, 20) || '10회',
+        breathingTip:
+          String(ex.breathingTip ?? '').trim().slice(0, 80) || '힘 쓸 때 날숨, 내릴 때 들숨',
+      };
+    })
+    .filter((e): e is CoachExercise => e !== null)
+    .slice(0, 8);
+}
 
 export interface ParsedCoachReply {
   text: string;
@@ -61,6 +97,26 @@ function sanitizeAction(raw: unknown): CoachAction | null {
       const fact = String(a.fact ?? '').trim().slice(0, 120);
       return fact ? { type: 'remember', fact } : null;
     }
+    case 'change_today_workout': {
+      const muscleGroup = String(a.muscleGroup ?? '').trim().slice(0, 40);
+      const exercises = sanitizeExercises(a.exercises);
+      if (!muscleGroup || exercises.length === 0) return null;
+      return { type: 'change_today_workout', muscleGroup, exercises };
+    }
+    case 'set_weekly_day': {
+      const day = Math.round(Number(a.day));
+      if (!Number.isInteger(day) || day < 0 || day > 6) return null;
+      const rest = a.rest === true;
+      const muscleGroup = String(a.muscleGroup ?? '').trim().slice(0, 40);
+      if (!rest && !muscleGroup) return null;
+      return {
+        type: 'set_weekly_day',
+        day: day as DayOfWeek,
+        rest,
+        muscleGroup,
+        exercises: rest ? [] : sanitizeExercises(a.exercises),
+      };
+    }
     default:
       return null;
   }
@@ -95,7 +151,7 @@ export function parseCoachReply(raw: string): ParsedCoachReply {
   }
 
   const actions = Array.isArray(meta.actions)
-    ? meta.actions.map(sanitizeAction).filter((a): a is CoachAction => a !== null).slice(0, 4)
+    ? meta.actions.map(sanitizeAction).filter((a): a is CoachAction => a !== null).slice(0, 6)
     : [];
 
   const suggestions = Array.isArray(meta.suggestions)
@@ -116,9 +172,20 @@ export function buildCoachActionInstructions(): string {
 - 앱의 기록·기억을 근거로 구체적으로 말하세요(예: "어제 하체 했으니 오늘은...").
 
 [앱 동작 실행]
-사용자가 먹은 음식을 말하면 log_meal, 오늘 운동을 끝냈다고 말하면 complete_workout,
-앞으로 계속 기억할 만한 개인 정보(통증, 선호 음식, 일정, 목표 등)를 말하면 remember 를 사용하세요.
-사용자가 실제로 그렇게 했다고 말한 경우에만 실행하세요. 추측으로 기록하지 마세요.
+- 사용자가 먹은 음식을 말하면 log_meal
+- 오늘 운동을 끝냈다고 말하면 complete_workout
+- 앞으로 계속 기억할 만한 개인 정보(통증, 선호 음식, 일정, 목표 등)를 말하면 remember
+- "오늘 하체 말고 상체로", "오늘 피곤하니 가볍게"처럼 오늘 루틴만 바꿔 달라면 change_today_workout (3~5종목)
+- "앞으로 수요일은 쉬자", "금요일을 등 운동으로"처럼 매주 반복 일정을 바꿔 달라면 set_weekly_day
+  (day: 0=일 1=월 2=화 3=수 4=목 5=금 6=토, 쉬는 날이면 rest:true)
+사용자가 실제로 그렇게 했다고/해달라고 말한 경우에만 실행하세요. 추측으로 기록하거나 바꾸지 마세요.
+오늘만인지 매주인지 애매하면 실행하지 말고 먼저 물어보세요.
+
+[사진]
+사용자가 사진을 보내면 먼저 무엇인지 판단하세요.
+- 음식 사진: 메뉴와 양을 추정해 칼로리·탄단지를 말하고, 사용자가 먹었다/먹을 거라고 하면 log_meal 로 기록
+- 운동 자세 사진: 관절 정렬, 척추 중립, 무게중심, 호흡/브레이싱 관점에서 잘된 점 1개와 고칠 점 1~2개를 구체적인 큐로
+- 그 밖의 사진: 트레이닝과 연결해 짧게 반응
 
 답변 본문이 끝나면 반드시 마지막 줄에 아래 형식을 그대로 붙이세요(본문에서 이 블록을 언급하지 마세요):
 ${COACH_META_MARKER}{"actions":[],"suggestions":["사용자가 다음에 보낼 법한 짧은 답장1","답장2","답장3"]}
@@ -127,6 +194,8 @@ actions 항목 형식:
 {"type":"log_meal","slot":"breakfast|lunch|dinner|snack","title":"음식 요약","calories":숫자,"protein":숫자,"carbs":숫자,"fat":숫자}
 {"type":"complete_workout"}
 {"type":"remember","fact":"기억할 사실 한 문장"}
+{"type":"change_today_workout","muscleGroup":"오늘 부위 제목","exercises":[{"name":"운동명","sets":3,"reps":"10~12회","breathingTip":"호흡 팁"}]}
+{"type":"set_weekly_day","day":3,"rest":false,"muscleGroup":"부위 제목","exercises":[{"name":"운동명","sets":3,"reps":"10회","breathingTip":"호흡 팁"}]}
 suggestions 는 사용자 입장의 1인칭 짧은 답장(각 20자 안팎) 3개입니다.`;
 }
 
@@ -154,7 +223,7 @@ export function buildChatHistory(
   const turns: Array<{ role: 'user' | 'assistant'; content: string }> = [];
 
   for (const m of messages.filter((msg) => !msg.isError).slice(-limit)) {
-    let content = m.content;
+    let content = m.hasImage ? `${m.content}\n(사진을 함께 보냄)` : m.content;
     if (m.role === 'assistant' && m.personaId !== activePersona.id) {
       const name = personaNameById(m.personaId) ?? '다른 트레이너';
       content = `(이전 트레이너 ${name}의 답변) ${content}`;
@@ -255,3 +324,39 @@ export const MEAL_SLOT_LABEL: Record<MealSlot, string> = {
   dinner: '저녁',
   snack: '간식',
 };
+
+/**
+ * Text that is safe to show while a reply is still streaming: everything before the
+ * meta marker, with any half-received marker prefix at the end removed.
+ */
+export function visibleStreamText(textSoFar: string): string {
+  const idx = textSoFar.indexOf(COACH_META_MARKER);
+  if (idx !== -1) return textSoFar.slice(0, idx).trimEnd();
+  for (let len = Math.min(COACH_META_MARKER.length - 1, textSoFar.length); len > 0; len--) {
+    if (textSoFar.endsWith(COACH_META_MARKER.slice(0, len))) {
+      return textSoFar.slice(0, -len).trimEnd();
+    }
+  }
+  return textSoFar;
+}
+
+// Built at runtime so engines without Unicode property escapes fall back instead of failing to parse.
+const EMOJI_RE: RegExp = (() => {
+  try {
+    return new RegExp('\\p{Extended_Pictographic}|\\uFE0F|\\u200D', 'gu');
+  } catch {
+    return /[\u2600-\u27BF\uFE0F\u200D]|[\uD83C-\uDBFF][\uDC00-\uDFFF]/g;
+  }
+})();
+
+/** Strips emoji, markdown and symbols so text-to-speech reads naturally. */
+export function cleanTextForSpeech(text: string): string {
+  return text
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[*_#`>~]/g, '')
+    .replace(EMOJI_RE, '')
+    .replace(/[•·]/g, ', ')
+    .replace(/\s+\n/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}

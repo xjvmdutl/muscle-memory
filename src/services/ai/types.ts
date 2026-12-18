@@ -18,6 +18,8 @@ export interface AICompletionRequest {
   temperature?: number;
   maxTokens?: number;
   expectJson?: boolean;
+  /** When set (web only), the provider streams and calls this with the full text so far. */
+  onDelta?: (textSoFar: string) => void;
 }
 
 export interface AICompletionResponse {

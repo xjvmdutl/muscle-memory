@@ -1,5 +1,6 @@
 import { AIProviderConfig } from '../../../types';
 import { AICompletionRequest, AICompletionResponse } from '../types';
+import { canStream, readSSE, safeJson } from './sse';
 
 interface GeminiPart {
   text?: string;
@@ -28,9 +29,12 @@ export async function callGemini(
   }
 
   const model = config.model.trim() || 'gemini-2.5-flash';
+  const stream = canStream(req);
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
-  )}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+  )}:${stream ? 'streamGenerateContent?alt=sse&' : 'generateContent?'}key=${encodeURIComponent(
+    cleanKey
+  )}`;
 
   const contents: GeminiContent[] = [];
 
@@ -83,6 +87,24 @@ export async function callGemini(
     },
     body: JSON.stringify(body),
   });
+
+  if (stream && response.ok) {
+    let full = '';
+    await readSSE(response, (payload) => {
+      const chunk = safeJson<{ candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> }>(payload);
+      const piece =
+        chunk?.candidates?.[0]?.content?.parts
+          ?.filter((p) => !p.thought)
+          .map((p) => p.text ?? '')
+          .join('') ?? '';
+      if (piece) {
+        full += piece;
+        req.onDelta?.(full);
+      }
+    });
+    if (!full.trim()) throw new Error('Gemini 응답이 비어 있습니다.');
+    return { text: full.trim(), providerLabel: `Gemini (${model})` };
+  }
 
   const data = (await response.json().catch(() => ({}))) as {
     candidates?: Array<{

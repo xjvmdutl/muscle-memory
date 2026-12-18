@@ -1,5 +1,6 @@
 import { AIProviderConfig } from '../../../types';
 import { AICompletionRequest, AICompletionResponse } from '../types';
+import { canStream, readSSE, safeJson } from './sse';
 
 type OpenAIContentPart =
   | { type: 'text'; text: string }
@@ -53,6 +54,8 @@ export async function callOpenAI(
     max_tokens: req.maxTokens ?? 1400,
     ...(req.expectJson ? { response_format: { type: 'json_object' } } : {}),
   };
+  const stream = canStream(req);
+  if (stream) payload.stream = true;
 
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -62,6 +65,21 @@ export async function callOpenAI(
     },
     body: JSON.stringify(payload),
   });
+
+  if (stream && response.ok) {
+    let full = '';
+    await readSSE(response, (payload) => {
+      if (payload === '[DONE]') return;
+      const chunk = safeJson<{ choices?: Array<{ delta?: { content?: string } }> }>(payload);
+      const piece = chunk?.choices?.[0]?.delta?.content ?? '';
+      if (piece) {
+        full += piece;
+        req.onDelta?.(full);
+      }
+    });
+    if (!full.trim()) throw new Error('OpenAI 응답이 비어 있습니다.');
+    return { text: full.trim(), providerLabel: `OpenAI (${model})` };
+  }
 
   const data = (await response.json().catch(() => ({}))) as {
     choices?: Array<{ message?: { content?: string } }>;

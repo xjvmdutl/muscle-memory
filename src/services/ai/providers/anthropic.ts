@@ -1,5 +1,6 @@
 import { AIProviderConfig } from '../../../types';
 import { AICompletionRequest, AICompletionResponse } from '../types';
+import { canStream, readSSE, safeJson } from './sse';
 
 type ClaudeBlock =
   | { type: 'text'; text: string }
@@ -55,6 +56,7 @@ export async function callAnthropic(
     messages.push({ role: 'user', content: req.userPrompt });
   }
 
+  const stream = canStream(req);
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -69,8 +71,22 @@ export async function callAnthropic(
       temperature: req.temperature ?? 0.6,
       system: req.systemPrompt,
       messages,
+      ...(stream ? { stream: true } : {}),
     }),
   });
+
+  if (stream && response.ok) {
+    let full = '';
+    await readSSE(response, (payload) => {
+      const ev = safeJson<{ type?: string; delta?: { type?: string; text?: string } }>(payload);
+      if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta' && ev.delta.text) {
+        full += ev.delta.text;
+        req.onDelta?.(full);
+      }
+    });
+    if (!full.trim()) throw new Error('Claude 응답이 비어 있습니다.');
+    return { text: full.trim(), providerLabel: `Claude (${model})` };
+  }
 
   const data = (await response.json().catch(() => ({}))) as {
     content?: Array<{ type: string; text?: string }>;

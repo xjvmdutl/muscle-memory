@@ -143,10 +143,12 @@ export interface WorkoutLog {
 }
 
 export interface ChatAppliedAction {
-  kind: 'meal' | 'workout' | 'memory';
+  kind: 'meal' | 'workout' | 'memory' | 'today_plan' | 'weekly_plan';
   label: string;
   /** Id of the created meal / memory so the user can undo it */
   refId?: string;
+  /** JSON snapshot needed to undo schedule / today-routine changes */
+  undoData?: string;
   undone?: boolean;
 }
 
@@ -161,6 +163,8 @@ export interface ChatMessage {
   isError?: boolean;
   /** Local proactive check-in from the trainer */
   isCheckIn?: boolean;
+  /** User attached a photo (image itself is not persisted) */
+  hasImage?: boolean;
   actions?: ChatAppliedAction[];
   suggestions?: string[];
 }

@@ -17,6 +17,7 @@ import {
   buildCoachActionInstructions,
   parseCoachReply,
   ParsedCoachReply,
+  visibleStreamText,
 } from '../../utils/coachChat';
 import { calculateMacroTargets, remainingMacros, sumMacros } from '../../utils/nutrition';
 import {
@@ -588,7 +589,10 @@ export async function sendCoachChatWithAI(params: {
   priorMessages: ChatMessage[];
   personaNameById: (id: string) => string | undefined;
   userMessage: string;
-}): Promise<ParsedCoachReply & { isDemo: boolean }> {
+  imageUri?: string;
+  /** Streaming callback (web only) with the visible text so far */
+  onDelta?: (visibleText: string) => void;
+}): Promise<ParsedCoachReply & { isDemo: boolean; streamed: boolean }> {
   const todayKey = formatDateKey();
   const todayDow = getDayOfWeek(todayKey);
   const todayMuscle = params.state.schedule.plansByDay[todayDow]?.muscleGroup ?? '회복일';
@@ -603,6 +607,7 @@ export async function sendCoachChatWithAI(params: {
       actions: [],
       suggestions: ['오늘 루틴 알려줘', '단백질 뭐 먹지?', '설정은 어디서 해?'],
       isDemo: true,
+      streamed: false,
     };
   }
 
@@ -617,6 +622,18 @@ export async function sendCoachChatWithAI(params: {
     now.getMinutes()
   ).padStart(2, '0')}`;
 
+  const attachments: MediaAttachment[] = [];
+  if (params.imageUri) {
+    const encoded = await readUriAsBase64(params.imageUri);
+    attachments.push({
+      kind: 'image',
+      mimeType: encoded.mimeType.startsWith('image/') ? encoded.mimeType : 'image/jpeg',
+      base64: encoded.base64,
+      label: '사용자가 보낸 사진',
+    });
+  }
+  let streamed = false;
+
   const res = await runAICompletion(params.config, {
     systemPrompt: `${params.persona.systemPrompt}
 
@@ -627,10 +644,19 @@ ${timeLine}
 
 ${buildCoachActionInstructions()}`,
     history,
-    userPrompt: params.userMessage,
+    userPrompt:
+      params.userMessage ||
+      (params.imageUri ? '이 사진 좀 봐줘. 음식이면 영양 분석, 운동 자세면 자세·호흡 피드백 부탁해.' : ''),
+    attachments,
     maxTokens: 2048,
     temperature: 0.8,
+    onDelta: params.onDelta
+      ? (full) => {
+          streamed = true;
+          params.onDelta?.(visibleStreamText(full));
+        }
+      : undefined,
   });
 
-  return { ...parseCoachReply(res.text), isDemo: false };
+  return { ...parseCoachReply(res.text), isDemo: false, streamed };
 }
