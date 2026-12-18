@@ -325,12 +325,18 @@ export const SettingsScreen: React.FC = () => {
                     : 'Bearer 토큰 (선택)'
             }
             placeholderTextColor={colors.textMuted}
-            secureTextEntry={!showApiKey}
+            secureTextEntry={Platform.OS !== 'web' ? !showApiKey : false}
             autoCapitalize="none"
             autoCorrect={false}
             autoComplete="off"
             textContentType="none"
-            style={[styles.input, { flex: 1 }]}
+            style={[
+              styles.input,
+              { flex: 1 },
+              Platform.OS === 'web' && !showApiKey
+                ? ({ WebkitTextSecurity: 'disc' } as object)
+                : null,
+            ]}
           />
           <Pressable
             onPress={() => setShowApiKey((v) => !v)}
@@ -338,11 +344,28 @@ export const SettingsScreen: React.FC = () => {
           >
             <Text style={styles.eyeBtnText}>{showApiKey ? '숨김' : '보기'}</Text>
           </Pressable>
+          {aiConfig.apiKey ? (
+            <Pressable
+              onPress={() => {
+                updateAIConfig({ apiKey: '', demoMode: true });
+                setTestResult(null);
+              }}
+              style={styles.clearKeyBtn}
+            >
+              <Text style={styles.clearKeyText}>지우기</Text>
+            </Pressable>
+          ) : null}
         </View>
         {aiConfig.apiKey ? (
-          <Text style={styles.keyStatusText}>
-            감지된 프로바이더: {aiConfig.provider.toUpperCase()} · 앞자리 "{aiConfig.apiKey.slice(0, 6)}..." ({aiConfig.apiKey.length}자)
-          </Text>
+          aiConfig.provider === 'gemini' && !aiConfig.apiKey.startsWith('AIza') ? (
+            <Text style={styles.keyWarnText}>
+              ⚠️ Gemini 키는 반드시 "AIza"로 시작해야 합니다! (현재 앞자리: "{aiConfig.apiKey.slice(0, 6)}...", {aiConfig.apiKey.length}자) — [지우기]를 누르고 Google AI Studio의 AIza... 키를 다시 넣어주세요.
+            </Text>
+          ) : (
+            <Text style={styles.keyStatusText}>
+              ✅ {aiConfig.provider.toUpperCase()} 키 감지됨 · 앞자리 "{aiConfig.apiKey.slice(0, 6)}..." ({aiConfig.apiKey.length}자)
+            </Text>
+          )
         ) : null}
 
         <View style={styles.switchRow}>
@@ -927,7 +950,17 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   eyeBtnText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
-  keyStatusText: { color: colors.textMuted, fontSize: 11, marginTop: 6 },
+  clearKeyBtn: {
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    borderRadius: radii.md,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+  },
+  clearKeyText: { color: colors.danger, fontSize: 12, fontWeight: '700' },
+  keyStatusText: { color: colors.success, fontSize: 11, marginTop: 6, fontWeight: '600' },
+  keyWarnText: { color: colors.danger, fontSize: 11, marginTop: 6, lineHeight: 16, fontWeight: '700' },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
