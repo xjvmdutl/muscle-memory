@@ -47,9 +47,9 @@ const MODEL_OPTIONS: Record<
   Array<{ id: string; label: string; desc: string }>
 > = {
   gemini: [
-    { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', desc: '추천 · 무료/빠름 · 영상 OK' },
-    { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', desc: '고정밀 자세·식단 분석' },
-    { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', desc: '안정적 경량 모델' },
+    { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', desc: '추천 · 무료/빠름 · 사진 OK' },
+    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', desc: '무료 · 더 똑똑한 자세·식단 분석' },
+    { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', desc: '무료 · 이전 세대 안정 모델' },
   ],
   openai: [
     { id: 'gpt-4o-mini', label: 'GPT-4o mini', desc: '추천 · 빠르고 저렴' },

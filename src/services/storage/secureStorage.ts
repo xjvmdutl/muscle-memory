@@ -5,11 +5,29 @@ import { AIProviderConfig, AIProviderId } from '../../types';
 const AI_CONFIG_KEY = 'musclememory_ai_config_v1';
 
 export const DEFAULT_MODELS: Record<AIProviderId, string> = {
-  gemini: 'gemini-2.5-flash',
+  gemini: 'gemini-3.5-flash-lite',
   openai: 'gpt-4o-mini',
   anthropic: 'claude-sonnet-4-20250514',
   custom: 'default',
 };
+
+/**
+ * Gemini models Google has retired (or closed to new users). Saved configs that still
+ * point at them are moved to a current free-tier model so calls don't fail with 404.
+ */
+const RETIRED_GEMINI_MODELS: Record<string, string> = {
+  'gemini-2.5-flash': 'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite': 'gemini-3.5-flash-lite',
+  'gemini-2.5-pro': 'gemini-3.8-flash',
+  'gemini-2.0-flash': 'gemini-3.5-flash-lite',
+  'gemini-2.0-flash-lite': 'gemini-3.5-flash-lite',
+  'gemini-3.5-flash': 'gemini-3.6-flash',
+};
+
+export function migrateGeminiModel(model: string): string {
+  const trimmed = model.trim();
+  return RETIRED_GEMINI_MODELS[trimmed] ?? trimmed;
+}
 
 export function createDefaultAIConfig(): AIProviderConfig {
   const envProvider = (process.env.EXPO_PUBLIC_AI_PROVIDER as AIProviderId | undefined) ?? 'gemini';
@@ -42,10 +60,11 @@ export async function loadAIConfig(): Promise<AIProviderConfig> {
 
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<AIProviderConfig>;
-    return {
-      ...fallback,
-      ...parsed,
-    };
+    const merged = { ...fallback, ...parsed };
+    if (merged.provider === 'gemini') {
+      merged.model = migrateGeminiModel(merged.model || DEFAULT_MODELS.gemini);
+    }
+    return merged;
   } catch {
     return fallback;
   }
