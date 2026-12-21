@@ -1,7 +1,7 @@
 import { AIProviderConfig } from '../../../types';
 import { AICompletionRequest, AICompletionResponse } from '../types';
 import { canStream, readSSE, safeJson } from './sse';
-import { migrateGeminiModel } from '../../storage/secureStorage';
+import { migrateModelId } from '../../storage/secureStorage';
 
 interface GeminiPart {
   text?: string;
@@ -29,7 +29,7 @@ export async function callGemini(
     throw new Error('Gemini API 키가 입력되지 않았습니다. 설정에서 키를 입력해주세요.');
   }
 
-  const model = migrateGeminiModel(config.model) || 'gemini-3.5-flash-lite';
+  const model = migrateModelId(config.model) || 'gemini-3.5-flash-lite';
   const stream = canStream(req);
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model

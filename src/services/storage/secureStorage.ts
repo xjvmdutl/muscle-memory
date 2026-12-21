@@ -6,28 +6,44 @@ const AI_CONFIG_KEY = 'musclememory_ai_config_v1';
 
 export const DEFAULT_MODELS: Record<AIProviderId, string> = {
   gemini: 'gemini-3.5-flash-lite',
-  openai: 'gpt-4o-mini',
-  anthropic: 'claude-sonnet-4-20250514',
+  openai: 'gpt-6-luna',
+  anthropic: 'claude-sonnet-5-5',
   custom: 'default',
 };
 
 /**
- * Gemini models Google has retired (or closed to new users). Saved configs that still
- * point at them are moved to a current free-tier model so calls don't fail with 404.
+ * Models their providers have retired (or are about to). Saved configs that still point at
+ * them are moved to a current model on load so calls don't fail.
  */
-const RETIRED_GEMINI_MODELS: Record<string, string> = {
+const RETIRED_MODELS: Record<string, string> = {
+  // Gemini (Google)
   'gemini-2.5-flash': 'gemini-3.5-flash-lite',
   'gemini-2.5-flash-lite': 'gemini-3.5-flash-lite',
   'gemini-2.5-pro': 'gemini-3.8-flash',
   'gemini-2.0-flash': 'gemini-3.5-flash-lite',
   'gemini-2.0-flash-lite': 'gemini-3.5-flash-lite',
   'gemini-3.5-flash': 'gemini-3.6-flash',
+  // OpenAI (shutdown 2027-01-14)
+  'gpt-4o-mini': 'gpt-6-luna',
+  'gpt-4o': 'gpt-6-luna',
+  'gpt-4.1-mini': 'gpt-6-luna',
+  // Anthropic (retired)
+  'claude-sonnet-4-20250514': 'claude-sonnet-5-5',
+  'claude-3-7-sonnet-latest': 'claude-sonnet-5-5',
+  'claude-3-7-sonnet-20250219': 'claude-sonnet-5-5',
+  'claude-3-5-haiku-latest': 'claude-haiku-5-5',
+  'claude-3-5-haiku-20241022': 'claude-haiku-5-5',
+  // OpenRouter ids that no longer exist
+  'google/gemini-2.5-flash': 'google/gemini-3.5-flash-lite',
+  'anthropic/claude-sonnet-4': 'anthropic/claude-sonnet-5.5',
+  'openai/gpt-4o-mini': 'openai/gpt-6-luna',
 };
 
-export function migrateGeminiModel(model: string): string {
+export function migrateModelId(model: string): string {
   const trimmed = model.trim();
-  return RETIRED_GEMINI_MODELS[trimmed] ?? trimmed;
+  return RETIRED_MODELS[trimmed] ?? trimmed;
 }
+
 
 export function createDefaultAIConfig(): AIProviderConfig {
   const envProvider = (process.env.EXPO_PUBLIC_AI_PROVIDER as AIProviderId | undefined) ?? 'gemini';
@@ -61,9 +77,7 @@ export async function loadAIConfig(): Promise<AIProviderConfig> {
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<AIProviderConfig>;
     const merged = { ...fallback, ...parsed };
-    if (merged.provider === 'gemini') {
-      merged.model = migrateGeminiModel(merged.model || DEFAULT_MODELS.gemini);
-    }
+    merged.model = migrateModelId(merged.model || DEFAULT_MODELS[merged.provider] || '');
     return merged;
   } catch {
     return fallback;

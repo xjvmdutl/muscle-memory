@@ -68,8 +68,8 @@ cp .env.example .env
 | 방식 | 특징 |
 | --- | --- |
 | **토큰 없음 (Handoff)** | 내 체형·식단·캐릭터 프롬프트를 자동 조립해 ChatGPT / Gemini / Claude 앱으로 원클릭 전송 |
-| **Google Gemini** | 무료 티어(30초 키 발급 가이드 내장) + **네이티브 영상 분석** 지원 |
-| **OpenAI** | GPT-4o / GPT-4o-mini 비전 + 온디바이스 키프레임 자동 분석 |
+| **Google Gemini** | 무료 티어(기본 모델 Gemini 3.5 Flash-Lite, 30초 키 발급 가이드 내장) + **네이티브 영상 분석** 지원 |
+| **OpenAI** | GPT-6 Luna / Terra / Sol 비전 + 온디바이스 키프레임 자동 분석 |
 | **Anthropic Claude** | Claude 비전 + 온디바이스 키프레임 자동 분석 |
 | **Custom Agent (BYOA)** | OpenRouter, 로컬 Ollama, 개인 에이전트 등 모든 OpenAI 호환 API URL + 토큰 지원 |
 

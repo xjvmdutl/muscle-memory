@@ -1,6 +1,7 @@
 import { AIProviderConfig } from '../../../types';
 import { AICompletionRequest, AICompletionResponse } from '../types';
 import { canStream, readSSE, safeJson } from './sse';
+import { migrateModelId } from '../../storage/secureStorage';
 
 type ClaudeBlock =
   | { type: 'text'; text: string }
@@ -22,7 +23,7 @@ export async function callAnthropic(
     throw new Error('Anthropic API 키가 입력되지 않았습니다. 설정에서 키를 입력해주세요.');
   }
 
-  const model = config.model.trim() || 'claude-sonnet-4-20250514';
+  const model = migrateModelId(config.model) || 'claude-sonnet-5-5';
   const messages: Array<{
     role: 'user' | 'assistant';
     content: string | ClaudeBlock[];
@@ -67,8 +68,11 @@ export async function callAnthropic(
     },
     body: JSON.stringify({
       model,
-      max_tokens: req.maxTokens ?? 1400,
-      temperature: req.temperature ?? 0.6,
+      // Current Claude models think adaptively; leave headroom so thinking never truncates the reply.
+      max_tokens: Math.max(req.maxTokens ?? 1400, 8000),
+      // Sampling params (temperature) are rejected by current Claude models, so they are not sent.
+      // Low effort keeps chat snappy; media analysis gets a bit more thinking.
+      output_config: { effort: imageAttachments.length > 0 ? 'medium' : 'low' },
       system: req.systemPrompt,
       messages,
       ...(stream ? { stream: true } : {}),

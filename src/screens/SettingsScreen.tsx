@@ -37,7 +37,7 @@ import { syncWorkoutReminders } from '../services/notifications/reminderService'
 
 const PROVIDERS: Array<{ id: AIProviderId; label: string; badge: string }> = [
   { id: 'gemini', label: 'Google Gemini', badge: '무료 티어 · 영상 최강' },
-  { id: 'openai', label: 'OpenAI', badge: 'GPT-4o' },
+  { id: 'openai', label: 'OpenAI', badge: 'GPT-6' },
   { id: 'anthropic', label: 'Anthropic', badge: 'Claude' },
   { id: 'custom', label: '내 에이전트 (BYOA)', badge: 'OpenRouter · Ollama · 커스텀' },
 ];
@@ -52,19 +52,19 @@ const MODEL_OPTIONS: Record<
     { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', desc: '무료 · 이전 세대 안정 모델' },
   ],
   openai: [
-    { id: 'gpt-4o-mini', label: 'GPT-4o mini', desc: '추천 · 빠르고 저렴' },
-    { id: 'gpt-4o', label: 'GPT-4o', desc: '고정밀 비전·코칭' },
-    { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini', desc: '최신 경량 모델' },
+    { id: 'gpt-6-luna', label: 'GPT-6 Luna', desc: '추천 · 유료(가장 저렴) · 사진 OK' },
+    { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', desc: '유료 · 균형형' },
+    { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', desc: '유료 · 고정밀 비전·코칭' },
   ],
   anthropic: [
-    { id: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4', desc: '추천 · 자연스러운 한국어' },
-    { id: 'claude-3-7-sonnet-latest', label: 'Claude 3.7 Sonnet', desc: '정밀 코칭' },
-    { id: 'claude-3-5-haiku-latest', label: 'Claude 3.5 Haiku', desc: '빠르고 가벼움' },
+    { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', desc: '추천 · 유료 · 자연스러운 한국어' },
+    { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', desc: '유료 · 가장 정밀한 코칭' },
+    { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', desc: '유료 · 빠르고 저렴' },
   ],
   custom: [
-    { id: 'google/gemini-2.5-flash', label: 'OpenRouter · Gemini 2.5 Flash', desc: '통합 키 추천' },
-    { id: 'openai/gpt-4o-mini', label: 'OpenRouter · GPT-4o mini', desc: '통합 키 가성비' },
-    { id: 'anthropic/claude-sonnet-4', label: 'OpenRouter · Claude Sonnet 4', desc: '통합 키 고품질' },
+    { id: 'google/gemini-3.5-flash-lite', label: 'OpenRouter · Gemini 3.5 Flash-Lite', desc: '통합 키 추천' },
+    { id: 'openai/gpt-6-luna', label: 'OpenRouter · GPT-6 Luna', desc: '통합 키 가성비' },
+    { id: 'anthropic/claude-sonnet-5.5', label: 'OpenRouter · Claude Sonnet 5.5', desc: '통합 키 고품질' },
     { id: 'llama3.2-vision', label: 'Ollama · Llama 3.2 Vision', desc: '완전 무료 로컬 AI' },
   ],
 };
@@ -73,7 +73,7 @@ const CUSTOM_PRESETS = [
   {
     name: 'OpenRouter (GPT·Claude·Gemini 통합)',
     url: 'https://openrouter.ai/api/v1/chat/completions',
-    model: 'google/gemini-2.5-flash',
+    model: 'google/gemini-3.5-flash-lite',
   },
   {
     name: '로컬 Ollama (완전 무료 로컬 AI)',
@@ -157,7 +157,7 @@ export const SettingsScreen: React.FC = () => {
     } else if (cleaned.startsWith('sk-or-')) {
       nextProvider = 'custom';
       nextCustomUrl = 'https://openrouter.ai/api/v1/chat/completions';
-      if (aiConfig.provider !== 'custom') nextModel = 'google/gemini-2.5-flash';
+      if (aiConfig.provider !== 'custom') nextModel = 'google/gemini-3.5-flash-lite';
     } else if (cleaned.startsWith('sk-')) {
       nextProvider = 'openai';
       if (aiConfig.provider !== 'openai') nextModel = DEFAULT_MODELS.openai;

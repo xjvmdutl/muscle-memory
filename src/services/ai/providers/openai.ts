@@ -1,6 +1,7 @@
 import { AIProviderConfig } from '../../../types';
 import { AICompletionRequest, AICompletionResponse } from '../types';
 import { canStream, readSSE, safeJson } from './sse';
+import { migrateModelId } from '../../storage/secureStorage';
 
 type OpenAIContentPart =
   | { type: 'text'; text: string }
@@ -15,7 +16,9 @@ export async function callOpenAI(
     throw new Error('OpenAI API 키가 입력되지 않았습니다. 설정에서 키를 입력해주세요.');
   }
 
-  const model = config.model.trim() || 'gpt-4o-mini';
+  const model = migrateModelId(config.model) || 'gpt-6-luna';
+  // GPT-5+/GPT-6 and o-series are reasoning models: no custom temperature, token cap via max_completion_tokens.
+  const isReasoningModel = /^(gpt-[5-9]|o\d)/.test(model);
   const messages: Array<{
     role: 'system' | 'user' | 'assistant';
     content: string | OpenAIContentPart[];
@@ -50,8 +53,13 @@ export async function callOpenAI(
   const payload: Record<string, unknown> = {
     model,
     messages,
-    temperature: req.temperature ?? 0.6,
-    max_tokens: req.maxTokens ?? 1400,
+    ...(isReasoningModel
+      ? { reasoning_effort: imageAttachments.length > 0 ? 'medium' : 'low' }
+      : { temperature: req.temperature ?? 0.6 }),
+    // Reasoning tokens count toward this cap, so leave headroom for the visible reply.
+    max_completion_tokens: isReasoningModel
+      ? Math.max(req.maxTokens ?? 1400, 8000)
+      : req.maxTokens ?? 1400,
     ...(req.expectJson ? { response_format: { type: 'json_object' } } : {}),
   };
   const stream = canStream(req);
