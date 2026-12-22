@@ -11,16 +11,22 @@ import {
 import { colors, radii, spacing } from '../../theme/tokens';
 import { TrainerPersona } from '../../types';
 import { TrainerCharacterArt, TrainerMood } from '../TrainerCharacterArt';
+import { EMOJI_RE } from '../../utils/coachChat';
+
+/** Section titles read cleaner without decorative emoji. */
+export function stripEmoji(text: string): string {
+  return text.replace(EMOJI_RE, '').replace(/\s{2,}/g, ' ').trim();
+}
 
 export const Card: React.FC<{
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Ignored: cards are rendered flat for a calmer look. Kept for call-site compatibility. */
   accentBorder?: string;
-}> = ({ children, style, accentBorder }) => (
+}> = ({ children, style }) => (
   <View
     style={[
       styles.card,
-      accentBorder ? { borderColor: accentBorder, borderWidth: 1.2 } : null,
       style,
     ]}
   >
@@ -116,8 +122,12 @@ export const SectionHeader: React.FC<{
 }> = ({ title, subtitle, right }) => (
   <View style={styles.sectionHeader}>
     <View style={{ flex: 1 }}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
+      <Text style={styles.sectionTitle}>{stripEmoji(title)}</Text>
+      {subtitle ? (
+        <Text style={styles.sectionSubtitle} numberOfLines={1}>
+          {subtitle}
+        </Text>
+      ) : null}
     </View>
     {right}
   </View>
@@ -140,10 +150,8 @@ export const PersonaAvatar: React.FC<{
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    padding: spacing.lg,
+    borderRadius: radii.xl,
+    padding: spacing.xl,
   },
   button: {
     borderRadius: radii.md,
@@ -164,16 +172,12 @@ const styles = StyleSheet.create({
   },
   btnSecondary: {
     backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
   },
   btnGhost: {
     backgroundColor: 'transparent',
   },
   btnDanger: {
     backgroundColor: colors.dangerSoft,
-    borderWidth: 1,
-    borderColor: colors.danger,
   },
   btnText: {
     letterSpacing: 0.2,
@@ -207,13 +211,14 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '700',
+    letterSpacing: -0.3,
   },
   sectionSubtitle: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    marginTop: 2,
+    color: colors.textMuted,
+    fontSize: 13,
+    marginTop: 4,
   },
   avatar: {
     backgroundColor: colors.surfaceElevated,

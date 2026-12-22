@@ -28,7 +28,7 @@ const TABS: Array<{ id: AppTab; label: string; icon: string }> = [
 ];
 
 const AppShell: React.FC = () => {
-  const { isHydrated, activePersona } = useApp();
+  const { isHydrated } = useApp();
   const [activeTab, setActiveTab] = useState<AppTab>('home');
 
   if (!isHydrated) {
@@ -60,20 +60,13 @@ const AppShell: React.FC = () => {
               <Pressable
                 key={tab.id}
                 onPress={() => setActiveTab(tab.id)}
-                style={[
-                  styles.tabItem,
-                  active && {
-                    backgroundColor: `${activePersona.accentColor}24`,
-                    borderWidth: 1,
-                    borderColor: `${activePersona.accentColor}66`,
-                  },
-                ]}
+                style={styles.tabItem}
               >
-                <Text style={styles.tabIcon}>{tab.icon}</Text>
+                <Text style={[styles.tabIcon, !active && styles.tabIconInactive]}>{tab.icon}</Text>
                 <Text
                   style={[
                     styles.tabLabel,
-                    active && { color: activePersona.accentColor },
+                    active && { color: colors.text },
                   ]}
                 >
                   {tab.label}
@@ -110,8 +103,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     ...(Platform.OS === 'web'
       ? {
-          borderLeftWidth: 1,
-          borderRightWidth: 1,
+          borderLeftWidth: StyleSheet.hairlineWidth,
+          borderRightWidth: StyleSheet.hairlineWidth,
           borderColor: colors.surfaceBorder,
         }
       : {}),
@@ -121,11 +114,12 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
+    backgroundColor: colors.bg,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.surfaceBorder,
     paddingHorizontal: spacing.xs,
-    paddingVertical: 6,
+    paddingTop: 8,
+    paddingBottom: 4,
   },
   tabItem: {
     flex: 1,
@@ -139,12 +133,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   tabIcon: {
-    fontSize: 17,
+    fontSize: 20,
+  },
+  tabIconInactive: {
+    opacity: 0.35,
   },
   tabLabel: {
     color: colors.textMuted,
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   tabLabelActive: {
     color: colors.primary,

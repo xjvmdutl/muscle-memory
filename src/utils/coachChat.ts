@@ -341,7 +341,7 @@ export function visibleStreamText(textSoFar: string): string {
 }
 
 // Built at runtime so engines without Unicode property escapes fall back instead of failing to parse.
-const EMOJI_RE: RegExp = (() => {
+export const EMOJI_RE: RegExp = (() => {
   try {
     return new RegExp('\\p{Extended_Pictographic}|\\uFE0F|\\u200D', 'gu');
   } catch {

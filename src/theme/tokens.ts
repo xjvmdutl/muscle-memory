@@ -1,11 +1,11 @@
 export const colors = {
-  bg: '#0B0E14',
-  surface: '#131924',
-  surfaceElevated: '#1A2232',
-  surfaceBorder: '#263147',
-  text: '#F3F6FC',
-  textSecondary: '#9AA7BD',
-  textMuted: '#687691',
+  bg: '#0A0A0B',
+  surface: '#161618',
+  surfaceElevated: '#222225',
+  surfaceBorder: '#26262A',
+  text: '#F4F4F5',
+  textSecondary: '#A1A1AA',
+  textMuted: '#71717A',
   primary: '#A3E635', // Electric lime — athletic energy
   primaryDark: '#65A30D',
   primarySoft: 'rgba(163, 230, 53, 0.14)',
