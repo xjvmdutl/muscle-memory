@@ -60,6 +60,7 @@ export const MealsScreen: React.FC = () => {
   const [slot, setSlot] = useState<MealSlot>('breakfast');
   const [description, setDescription] = useState('');
   const [imageUri, setImageUri] = useState<string | undefined>(undefined);
+  const [afterImageUri, setAfterImageUri] = useState<string | undefined>(undefined);
   const [analyzing, setAnalyzing] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestionText, setSuggestionText] = useState<string | null>(null);
@@ -109,7 +110,10 @@ export const MealsScreen: React.FC = () => {
     setMealReminderMsg(res.message);
   };
 
-  const handlePickPhoto = async (useCamera: boolean) => {
+  const handlePickPhoto = async (
+    which: 'before' | 'after',
+    useCamera: boolean
+  ) => {
     try {
       const perm = useCamera
         ? await ImagePicker.requestCameraPermissionsAsync()
@@ -131,7 +135,8 @@ export const MealsScreen: React.FC = () => {
           });
 
       if (!result.canceled && result.assets[0]?.uri) {
-        setImageUri(result.assets[0].uri);
+        if (which === 'before') setImageUri(result.assets[0].uri);
+        else setAfterImageUri(result.assets[0].uri);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '사진을 불러오지 못했습니다.');
@@ -139,7 +144,7 @@ export const MealsScreen: React.FC = () => {
   };
 
   const handleAnalyzeMeal = async () => {
-    if (!description.trim() && !imageUri) {
+    if (!description.trim() && !imageUri && !afterImageUri) {
       setErrorMsg('먹은 음식을 입력하거나 사진을 첨부해주세요.');
       return;
     }
@@ -154,6 +159,7 @@ export const MealsScreen: React.FC = () => {
         slot,
         description: description.trim(),
         imageUri,
+        afterImageUri,
       });
 
       addMeal({
@@ -163,6 +169,7 @@ export const MealsScreen: React.FC = () => {
         title: res.title,
         notes: description.trim() || undefined,
         imageUri,
+        afterImageUri,
         macros: res.macros,
         coachFeedback: res.coachFeedback,
         createdAt: new Date().toISOString(),
@@ -171,6 +178,7 @@ export const MealsScreen: React.FC = () => {
 
       setDescription('');
       setImageUri(undefined);
+      setAfterImageUri(undefined);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '식단 분석에 실패했습니다.');
     } finally {
@@ -331,40 +339,82 @@ export const MealsScreen: React.FC = () => {
           multiline
         />
 
-        {imageUri ? (
-          <View style={styles.previewWrap}>
-            <Image source={{ uri: imageUri }} style={styles.previewImg} />
-            <Pressable
-              style={styles.removeImgBtn}
-              onPress={() => setImageUri(undefined)}
-              hitSlop={6}
-            >
-              <Icon name="close" size={16} color={colors.white} />
-            </Pressable>
-          </View>
-        ) : null}
-
-        <View style={styles.photoRow}>
-          <Pressable
-            style={styles.mediaBtn}
-            onPress={() => handlePickPhoto(true)}
-          >
-            <Icon name="camera" size={17} color={colors.text} />
-            <Text style={styles.mediaBtnText}>카메라</Text>
-          </Pressable>
-          <Pressable
-            style={styles.mediaBtn}
-            onPress={() => handlePickPhoto(false)}
-          >
-            <Icon name="image" size={17} color={colors.text} />
-            <Text style={styles.mediaBtnText}>앨범</Text>
-          </Pressable>
+        {/* 2-Photo Before / After Capture */}
+        <View style={styles.photoSlotsRow}>
+          {(
+            [
+              {
+                key: 'before' as const,
+                label: '먹기 전',
+                sub: '전체 양',
+                uri: imageUri,
+                clear: () => setImageUri(undefined),
+              },
+              {
+                key: 'after' as const,
+                label: '먹은 후',
+                sub: '남긴 양 (선택)',
+                uri: afterImageUri,
+                clear: () => setAfterImageUri(undefined),
+              },
+            ]
+          ).map((slotItem) => (
+            <View key={slotItem.key} style={styles.photoSlotCard}>
+              {slotItem.uri ? (
+                <View style={styles.slotPreviewWrap}>
+                  <Image source={{ uri: slotItem.uri }} style={styles.slotPreviewImg} />
+                  <View style={styles.slotTag}>
+                    <Text style={styles.slotTagText}>{slotItem.label}</Text>
+                  </View>
+                  <Pressable
+                    style={styles.removeImgBtn}
+                    onPress={slotItem.clear}
+                    hitSlop={6}
+                  >
+                    <Icon name="close" size={14} color={colors.white} />
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.slotEmptyBox}>
+                  <Pressable
+                    style={styles.slotEmptyMain}
+                    onPress={() => handlePickPhoto(slotItem.key, true)}
+                  >
+                    <Icon name="camera" size={20} color={colors.textSecondary} />
+                    <Text style={styles.slotEmptyTitle}>{slotItem.label}</Text>
+                    <Text style={styles.slotEmptySub}>{slotItem.sub}</Text>
+                  </Pressable>
+                  <View style={styles.slotMiniActions}>
+                    <Pressable
+                      style={styles.slotMiniBtn}
+                      onPress={() => handlePickPhoto(slotItem.key, true)}
+                    >
+                      <Text style={styles.slotMiniText}>촬영</Text>
+                    </Pressable>
+                    <View style={styles.slotMiniDivider} />
+                    <Pressable
+                      style={styles.slotMiniBtn}
+                      onPress={() => handlePickPhoto(slotItem.key, false)}
+                    >
+                      <Text style={styles.slotMiniText}>앨범</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+            </View>
+          ))}
         </View>
+
+        {imageUri && afterImageUri ? (
+          <Text style={styles.compareHint}>
+            먹기 전·후 사진 2장을 비교해 실제 섭취한 양만 계산해요.
+          </Text>
+        ) : null}
 
         {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
 
         <Button
-          title="AI 분석 & 기록"
+          title={imageUri && afterImageUri ? '전·후 비교 AI 분석 & 기록' : 'AI 분석 & 기록'}
           loading={analyzing}
           onPress={handleAnalyzeMeal}
           style={{ marginTop: spacing.md }}
@@ -373,7 +423,10 @@ export const MealsScreen: React.FC = () => {
         <ExternalAIHandoffBar
           taskTitle="식단 매크로 분석 & 코칭"
           taskInstruction={`오늘 ${slot} 식단: ${
-            description.trim() || '(첨부한 음식 사진을 분석해주세요)'
+            description.trim() ||
+            (imageUri && afterImageUri
+              ? '(먹기 전·후 사진 2장을 비교해 실제 섭취량을 분석해주세요)'
+              : '(첨부한 음식 사진을 분석해주세요)')
           }\n칼로리·탄수화물·단백질·지방을 추정하고, 오늘 남은 목표 대비 다음 끼니 팁을 캐릭터 말투로 알려주세요.`}
         />
       </Card>
@@ -418,9 +471,24 @@ export const MealsScreen: React.FC = () => {
                   </Pressable>
                 </View>
 
-                {item.imageUri ? (
+                {item.imageUri && item.afterImageUri ? (
+                  <View style={styles.mealPhotoPair}>
+                    <View style={styles.mealPhotoHalf}>
+                      <Image source={{ uri: item.imageUri }} style={styles.mealHalfImg} />
+                      <View style={styles.slotTag}>
+                        <Text style={styles.slotTagText}>먹기 전</Text>
+                      </View>
+                    </View>
+                    <View style={styles.mealPhotoHalf}>
+                      <Image source={{ uri: item.afterImageUri }} style={styles.mealHalfImg} />
+                      <View style={styles.slotTag}>
+                        <Text style={styles.slotTagText}>먹은 후</Text>
+                      </View>
+                    </View>
+                  </View>
+                ) : item.imageUri || item.afterImageUri ? (
                   <Image
-                    source={{ uri: item.imageUri }}
+                    source={{ uri: item.imageUri ?? item.afterImageUri }}
                     style={styles.mealThumb}
                   />
                 ) : null}
@@ -540,31 +608,63 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlignVertical: 'top',
   },
-  previewWrap: { marginTop: spacing.md, position: 'relative' },
-  previewImg: { width: '100%', height: 220, borderRadius: radii.md },
+  photoSlotsRow: { flexDirection: 'row', gap: 8, marginTop: spacing.sm },
+  photoSlotCard: { flex: 1 },
+  slotEmptyBox: {
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    overflow: 'hidden',
+  },
+  slotEmptyMain: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    gap: 4,
+  },
+  slotEmptyTitle: { color: colors.white, fontSize: 13, fontWeight: '600', marginTop: 2 },
+  slotEmptySub: { color: colors.textMuted, fontSize: 11 },
+  slotMiniActions: {
+    flexDirection: 'row',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.surfaceBorder,
+  },
+  slotMiniBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  slotMiniDivider: {
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: colors.surfaceBorder,
+  },
+  slotMiniText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  slotPreviewWrap: { position: 'relative', borderRadius: radii.md, overflow: 'hidden' },
+  slotPreviewImg: { width: '100%', height: 132, borderRadius: radii.md },
+  slotTag: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.full,
+  },
+  slotTagText: { color: colors.white, fontSize: 10, fontWeight: '600' },
   removeImgBtn: {
     position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    top: 8,
+    right: 8,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.72)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  photoRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  mediaBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.sm,
-    paddingVertical: 10,
-  },
-  mediaBtnText: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  compareHint: { color: colors.primary, fontSize: 12, marginTop: 8 },
+  mealPhotoPair: { flexDirection: 'row', gap: 8 },
+  mealPhotoHalf: { flex: 1, position: 'relative', borderRadius: radii.md, overflow: 'hidden' },
+  mealHalfImg: { width: '100%', height: 150, borderRadius: radii.md },
   errorText: { color: colors.danger, fontSize: 12, marginTop: spacing.sm },
   emptyFeed: { color: colors.textMuted, fontSize: 13, paddingVertical: 8 },
   feedList: { gap: spacing.lg },

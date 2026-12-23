@@ -94,6 +94,7 @@ export async function analyzeMealWithAI(params: {
   slot: MealSlot;
   description: string;
   imageUri?: string;
+  afterImageUri?: string;
 }): Promise<{
   title: string;
   macros: Macros;
@@ -105,6 +106,7 @@ export async function analyzeMealWithAI(params: {
       slot: params.slot,
       description: params.description,
       hasPhoto: Boolean(params.imageUri),
+      hasAfterPhoto: Boolean(params.afterImageUri),
       persona: params.persona,
     });
     return { ...demo, isDemo: true };
@@ -117,10 +119,20 @@ export async function analyzeMealWithAI(params: {
       kind: 'image',
       mimeType: encoded.mimeType.startsWith('image/') ? encoded.mimeType : 'image/jpeg',
       base64: encoded.base64,
-      label: '식단 사진',
+      label: params.afterImageUri ? '먹기 전 음식 사진' : '식단 사진',
+    });
+  }
+  if (params.afterImageUri) {
+    const encoded = await readUriAsBase64(params.afterImageUri);
+    attachments.push({
+      kind: 'image',
+      mimeType: encoded.mimeType.startsWith('image/') ? encoded.mimeType : 'image/jpeg',
+      base64: encoded.base64,
+      label: '먹은 후(잔반) 사진',
     });
   }
 
+  const hasBeforeAfter = Boolean(params.imageUri && params.afterImageUri);
   const memory = buildMuscleMemoryContext(params.state);
   const systemPrompt = `${params.persona.systemPrompt}
 
@@ -129,16 +141,20 @@ ${memory}
 반드시 아래 JSON 형식으로만 응답하세요(추가 설명 금지):
 {
   "title": "음식 이름 요약 (한국어, 25자 이내)",
-  "calories": 숫자(kcal),
-  "protein": 숫자(g),
-  "carbs": 숫자(g),
-  "fat": 숫자(g),
+  "calories": 숫자(실제 섭취한 kcal),
+  "protein": 숫자(실제 섭취한 단백질 g),
+  "carbs": 숫자(실제 섭취한 탄수화물 g),
+  "fat": 숫자(실제 섭취한 지방 g),
   "coachFeedback": "트레이너 캐릭터 말투로 2~3문장 식단 평가 및 다음 끼니 보완 팁"
 }`;
 
+  const portionInstruction = hasBeforeAfter
+    ? '첫 번째 사진은 [먹기 전], 두 번째 사진은 [먹은 후(잔반)]입니다. 두 사진을 비교해 각 음식을 실제로 얼마나 먹었는지(예: 밥 60%, 고기 100%, 반찬 70%) 추정한 뒤, 남긴 양을 제외한 "실제 섭취량" 기준으로 칼로리와 탄·단·지를 계산하고 피드백에 실제 섭취 비율도 짧게 언급해주세요.'
+    : '위 식단의 칼로리와 탄수화물/단백질/지방을 현실적으로 추정하고 캐릭터 말투로 코칭해주세요.';
+
   const userPrompt = `끼니: ${params.slot}
-입력 내용: ${params.description || '첨부된 식단 사진을 분석해주세요.'}
-위 식단의 칼로리와 탄수화물/단백질/지방을 현실적으로 추정하고 캐릭터 말투로 코칭해주세요.`;
+입력 내용: ${params.description || (hasBeforeAfter ? '먹기 전·후 사진 2장을 비교해 실제 섭취량을 분석해주세요.' : '첨부된 식단 사진을 분석해주세요.')}
+${portionInstruction}`;
 
   const res = await runAICompletion(params.config, {
     systemPrompt,

@@ -95,6 +95,8 @@ export interface MealEntry {
   title: string;
   notes?: string;
   imageUri?: string;
+  /** Optional "after eating / leftovers" photo so AI estimates actual consumed portion */
+  afterImageUri?: string;
   macros: Macros;
   coachFeedback: string;
   createdAt: string;

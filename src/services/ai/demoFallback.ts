@@ -34,9 +34,16 @@ export function buildDemoMealAnalysis(params: {
   slot: MealSlot;
   description: string;
   hasPhoto: boolean;
+  hasAfterPhoto?: boolean;
   persona: TrainerPersona;
 }): { title: string; macros: Macros; coachFeedback: string } {
-  const desc = params.description.trim() || (params.hasPhoto ? '사진 식단' : `${SLOT_KO[params.slot]} 식사`);
+  const desc =
+    params.description.trim() ||
+    (params.hasPhoto && params.hasAfterPhoto
+      ? '전·후 비교 식단'
+      : params.hasPhoto || params.hasAfterPhoto
+        ? '사진 식단'
+        : `${SLOT_KO[params.slot]} 식사`);
   const lower = desc.toLowerCase();
 
   let macros: Macros = { calories: 560, protein: 34, carbs: 62, fat: 16 };
@@ -48,20 +55,34 @@ export function buildDemoMealAnalysis(params: {
     macros = { calories: 680, protein: 32, carbs: 74, fat: 24 };
   }
 
+  // Simulate leftover deduction in demo when both before & after photos are attached
+  const portionNote =
+    params.hasPhoto && params.hasAfterPhoto
+      ? ' (먹기 전·후 비교 약 80% 섭취 반영)'
+      : '';
+  if (params.hasPhoto && params.hasAfterPhoto) {
+    macros = {
+      calories: Math.round(macros.calories * 0.8),
+      protein: Math.round(macros.protein * 0.85),
+      carbs: Math.round(macros.carbs * 0.75),
+      fat: Math.round(macros.fat * 0.8),
+    };
+  }
+
   const prefix = personaPrefix(params.persona);
   const lowProtein = macros.protein < 30;
   const feedback =
     params.persona.id === 'iron_kim'
       ? lowProtein
-        ? `${prefix} ${SLOT_KO[params.slot]} 단백질 ${macros.protein}g이면 근손실 비상입니다!! 다음 끼니에 닭가슴살 150g이나 계란 3개 무조건 추가하세요!!`
-        : `${prefix} ${SLOT_KO[params.slot]} 단백질 ${macros.protein}g 깔끔합니다! 이 페이스 유지해서 오늘 운동 때 찢어버립시다!!`
+        ? `${prefix} ${SLOT_KO[params.slot]} 단백질 ${macros.protein}g이면 근손실 비상입니다!!${portionNote} 다음 끼니에 닭가슴살 150g이나 계란 3개 무조건 추가하세요!!`
+        : `${prefix} ${SLOT_KO[params.slot]} 단백질 ${macros.protein}g 깔끔합니다!${portionNote} 이 페이스 유지해서 오늘 운동 때 찢어버립시다!!`
       : params.persona.id === 'gentle_dajeong'
-        ? `${prefix} ${SLOT_KO[params.slot]}을 ${desc}(으)로 챙겨 드셨네요. 단백질은 약 ${macros.protein}g 정도예요. 다음 식사에 채소와 단백질 한 가지만 더 곁들이면 완벽해요!`
+        ? `${prefix} ${SLOT_KO[params.slot]}을 ${desc}(으)로 챙겨 드셨네요.${portionNote} 단백질은 약 ${macros.protein}g 정도예요. 다음 식사에 채소와 단백질 한 가지만 더 곁들이면 완벽해요!`
         : params.persona.id === 'dr_form'
-          ? `${prefix} 추정 열량 ${macros.calories}kcal (P ${macros.protein}g / C ${macros.carbs}g / F ${macros.fat}g). 근단백 합성 최적화를 위해 끼니당 최소 30g 이상 단백질 확보를 권장합니다.`
+          ? `${prefix} 추정 열량 ${macros.calories}kcal (P ${macros.protein}g / C ${macros.carbs}g / F ${macros.fat}g)${portionNote}. 근단백 합성 최적화를 위해 끼니당 최소 30g 이상 단백질 확보를 권장합니다.`
           : params.persona.id === 'sergeant_kang'
-            ? `${prefix} ${SLOT_KO[params.slot]} 보급 확인(${macros.calories}kcal, 단백질 ${macros.protein}g). 물 500ml 추가 섭취하고 다음 전투(운동) 대비하라!`
-            : `${prefix} ${desc} 맛있겠네! 대충 ${macros.calories}kcal에 단백질 ${macros.protein}g 정도 각인데, 저녁에 단백질만 조금 더 채워주면 딱이다~`;
+            ? `${prefix} ${SLOT_KO[params.slot]} 보급 확인(${macros.calories}kcal, 단백질 ${macros.protein}g)${portionNote}. 물 500ml 추가 섭취하고 다음 전투(운동) 대비하라!`
+            : `${prefix} ${desc} 맛있겠네!${portionNote} 대충 ${macros.calories}kcal에 단백질 ${macros.protein}g 정도 각인데, 다음 끼니에 단백질만 조금 더 채워주면 딱이다~`;
 
   return {
     title: desc,
