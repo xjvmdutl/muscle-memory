@@ -19,7 +19,7 @@
     "android": {
       "package": "dev.musclememory.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0B0E14",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -31,8 +31,8 @@
       "favicon": "./assets/favicon.png",
       "name": "MuscleMemory — Open-Source AI Trainer",
       "shortName": "MuscleMemory",
-      "backgroundColor": "#0B0E14",
-      "themeColor": "#0B0E14"
+      "backgroundColor": "#000000",
+      "themeColor": "#000000"
     },
     "plugins": [
       "expo-secure-store",
@@ -46,7 +46,7 @@
       [
         "expo-notifications",
         {
-          "color": "#A3E635"
+          "color": "#0095F6"
         }
       ]
     ]

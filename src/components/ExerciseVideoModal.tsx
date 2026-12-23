@@ -115,14 +115,14 @@ export const ExerciseVideoModal: React.FC<ExerciseVideoModalProps> = ({
 
           {breathingTip ? (
             <View style={styles.breathBox}>
-              <Text style={styles.breathHead}>🫁 핵심 호흡 포인트</Text>
+              <Text style={styles.breathHead}>핵심 호흡 포인트</Text>
               <Text style={styles.breathText}>{breathingTip}</Text>
             </View>
           ) : null}
 
           <View style={styles.actions}>
             <Button
-              title={guide ? 'YouTube 앱에서 크게 보기 ↗' : '🔍 YouTube 자세 검색 ↗'}
+              title={guide ? 'YouTube에서 보기' : 'YouTube 자세 검색'}
               variant="secondary"
               size="sm"
               onPress={handleOpenExternal}
@@ -151,10 +151,8 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxWidth: 420,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceSheet,
     borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
     padding: spacing.lg,
     gap: spacing.md,
   },
@@ -227,12 +225,12 @@ const styles = StyleSheet.create({
   },
   fallbackText: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
   breathBox: {
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radii.md,
     padding: spacing.md,
     gap: 4,
   },
-  breathHead: { color: colors.accent, fontSize: 11, fontWeight: '800' },
+  breathHead: { color: colors.primary, fontSize: 11, fontWeight: '700' },
   breathText: { color: colors.text, fontSize: 13, lineHeight: 19 },
   actions: {
     flexDirection: 'row',

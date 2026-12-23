@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radii, spacing } from '../theme/tokens';
+import { colors, spacing } from '../theme/tokens';
 import { FormAnalysisRecord, MealEntry, WorkoutLog } from '../types';
 import { getGrassGridDates } from '../utils/date';
 
@@ -10,10 +10,8 @@ interface MuscleGrassProps {
   formAnalyses: FormAnalysisRecord[];
 }
 
-/**
- * GitHub-style 12-week fitness activity heatmap ("운동 잔디").
- * Intensity combines completed workouts, meal logging, and form checks.
- */
+const LEVELS = ['#161618', '#0C3559', '#0A5A9E', '#007CD4', '#0095F6'];
+
 export const MuscleGrass: React.FC<MuscleGrassProps> = ({
   workoutLogs,
   meals,
@@ -40,23 +38,21 @@ export const MuscleGrass: React.FC<MuscleGrassProps> = ({
   const getCellColor = (dateKey: string) => {
     if (!dateKey) return 'transparent';
     const score = scoreByDate[dateKey] ?? 0;
-    if (score === 0) return '#1B2333';
-    if (score === 1) return '#2F4D1E';
-    if (score === 2) return '#4E8225';
-    if (score <= 4) return '#77BC2D';
-    return colors.primary;
+    if (score === 0) return LEVELS[0];
+    if (score === 1) return LEVELS[1];
+    if (score === 2) return LEVELS[2];
+    if (score <= 4) return LEVELS[3];
+    return LEVELS[4];
   };
 
   return (
     <View>
       <View style={styles.headerRow}>
-        <Text style={styles.caption}>최근 12주 활동 기록 · {activeDaysCount}일 출석</Text>
+        <Text style={styles.caption}>{activeDaysCount}일 기록</Text>
         <View style={styles.legend}>
-          <Text style={styles.legendLabel}>적음</Text>
-          {['#1B2333', '#2F4D1E', '#4E8225', '#77BC2D', colors.primary].map((c) => (
+          {LEVELS.map((c) => (
             <View key={c} style={[styles.legendBox, { backgroundColor: c }]} />
           ))}
-          <Text style={styles.legendLabel}>득근</Text>
         </View>
       </View>
 
@@ -82,25 +78,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: spacing.sm,
-    flexWrap: 'wrap',
-    gap: 6,
   },
   caption: {
-    color: colors.textSecondary,
+    color: colors.textMuted,
     fontSize: 12,
   },
   legend: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-  },
-  legendLabel: {
-    color: colors.textMuted,
-    fontSize: 10,
+    gap: 3,
   },
   legendBox: {
-    width: 10,
-    height: 10,
+    width: 9,
+    height: 9,
     borderRadius: 2,
   },
   grid: {
@@ -114,6 +104,6 @@ const styles = StyleSheet.create({
   },
   cell: {
     aspectRatio: 1,
-    borderRadius: radii.sm / 2.5,
+    borderRadius: 3,
   },
 });

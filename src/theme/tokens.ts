@@ -1,24 +1,26 @@
 export const colors = {
-  bg: '#0A0A0B',
-  surface: '#161618',
-  surfaceElevated: '#222225',
-  surfaceBorder: '#26262A',
-  text: '#F4F4F5',
-  textSecondary: '#A1A1AA',
-  textMuted: '#71717A',
-  primary: '#A3E635', // Electric lime — athletic energy
-  primaryDark: '#65A30D',
-  primarySoft: 'rgba(163, 230, 53, 0.14)',
-  accent: '#38BDF8', // Sky cyan — breathing/form cues
-  accentSoft: 'rgba(56, 189, 248, 0.14)',
+  bg: '#000000',
+  surface: '#000000',
+  surfaceSheet: '#121212',
+  surfaceElevated: '#1C1C1E',
+  surfaceMuted: '#262626',
+  surfaceBorder: '#262626',
+  text: '#F5F5F5',
+  textSecondary: '#A8A8A8',
+  textMuted: '#737373',
+  primary: '#0095F6', // Instagram blue — clean primary action
+  primaryDark: '#0074CC',
+  primarySoft: 'rgba(0, 149, 246, 0.14)',
+  accent: '#3897F0',
+  accentSoft: 'rgba(56, 151, 240, 0.14)',
   warning: '#F59E0B',
-  warningSoft: 'rgba(245, 158, 11, 0.15)',
-  danger: '#FB7185',
-  dangerSoft: 'rgba(251, 113, 133, 0.15)',
-  purple: '#C084FC',
-  purpleSoft: 'rgba(192, 132, 252, 0.14)',
-  success: '#34D399',
-  successSoft: 'rgba(52, 211, 153, 0.15)',
+  warningSoft: 'rgba(245, 158, 11, 0.14)',
+  danger: '#FF3040', // Instagram red
+  dangerSoft: 'rgba(255, 48, 64, 0.14)',
+  purple: '#A855F7',
+  purpleSoft: 'rgba(168, 85, 247, 0.14)',
+  success: '#22C55E',
+  successSoft: 'rgba(34, 197, 94, 0.14)',
   white: '#FFFFFF',
   black: '#000000',
 };
@@ -34,8 +36,8 @@ export const spacing = {
 
 export const radii = {
   sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 22,
+  md: 10,
+  lg: 14,
+  xl: 20,
   full: 999,
 };

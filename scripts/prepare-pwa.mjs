@@ -120,8 +120,8 @@ const manifest = {
   scope: './',
   display: 'standalone',
   orientation: 'portrait',
-  background_color: '#0B0E14',
-  theme_color: '#0B0E14',
+  background_color: '#000000',
+  theme_color: '#000000',
   icons: [
     {
       src: './icon-512.png',
@@ -154,8 +154,8 @@ html = html.replace(
 const pwaHeadTags = `
   <style id="mm-dark-shell">
     html, body, #root {
-      background-color: #0B0E14 !important;
-      color: #F3F6FC;
+      background-color: #000000 !important;
+      color: #F5F5F5;
     }
     body {
       padding-top: env(safe-area-inset-top);

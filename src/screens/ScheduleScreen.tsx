@@ -3,14 +3,14 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { colors, radii, spacing } from '../theme/tokens';
 import { useApp } from '../store/AppContext';
-import { Badge, Button, Card, SectionHeader } from '../components/ui/Primitives';
+import { Badge, Button, Card, SectionHeader, Toggle } from '../components/ui/Primitives';
+import { Icon } from '../components/ui/Icons';
 import { ExternalAIHandoffBar } from '../components/ExternalAIHandoffBar';
 import { ExerciseVideoModal } from '../components/ExerciseVideoModal';
 import { DayScheduleEditorModal } from '../components/DayScheduleEditorModal';
@@ -63,6 +63,7 @@ export const ScheduleScreen: React.FC = () => {
   const todayPlan = schedule.plansByDay[todayDow];
   const todayLog = state.workoutLogs.find((l) => l.date === todayKey);
 
+  const [showPivot, setShowPivot] = useState(false);
   const [conditionNote, setConditionNote] = useState('');
   const [pivoting, setPivoting] = useState(false);
   const [pivotMsg, setPivotMsg] = useState<string | null>(null);
@@ -114,7 +115,6 @@ export const ScheduleScreen: React.FC = () => {
     let next;
 
     if (schedule.preset === 'custom') {
-      // Preserve custom per-day assignments instead of overwriting them!
       if (exists) {
         if (schedule.activeDays.length <= 1) return;
         next = updateDayPlanInSchedule(schedule, day, null);
@@ -161,7 +161,6 @@ export const ScheduleScreen: React.FC = () => {
     const next = updateDayPlanInSchedule(schedule, day, nextPlan);
     updateSchedule(next);
 
-    // If editing today's schedule and today wasn't manually pivoted/completed yet, sync today's checklist immediately
     if (day === todayDow && todayLog && !todayLog.completed && nextPlan) {
       upsertWorkoutLog({
         ...todayLog,
@@ -245,128 +244,23 @@ export const ScheduleScreen: React.FC = () => {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* Weekly Target & Day Picker */}
+      {/* Top Bar */}
+      <View style={styles.topBar}>
+        <Text style={styles.screenTitle}>운동 일정</Text>
+        <Text style={styles.freqSummary}>주 {schedule.weeklyTargetCount}회</Text>
+      </View>
+
+      {/* 1. Today's Routine Checklist */}
       <Card>
         <SectionHeader
-          title="📅 주간 운동 횟수 & 요일 설정"
-          subtitle="내가 정한 일자에 맞춰 부위별 루틴과 응원 알림을 맞춰드려요"
-        />
-
-        <Text style={styles.label}>일주일에 몇 번 운동할까요?</Text>
-        <View style={styles.freqRow}>
-          {[2, 3, 4, 5, 6].map((cnt) => {
-            const active = schedule.weeklyTargetCount === cnt;
-            return (
-              <Pressable
-                key={cnt}
-                onPress={() => handleChangeWeeklyTarget(cnt)}
-                style={[styles.freqBtn, active && styles.freqBtnActive]}
-              >
-                <Text style={[styles.freqText, active && styles.freqTextActive]}>
-                  주 {cnt}회
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Text style={[styles.label, { marginTop: spacing.md }]}>
-          운동 요일 직접 선택 (이번 주 출석 표시)
-        </Text>
-        <View style={styles.weekStrip}>
-          {ORDERED_WEEK_DAYS.map((dow, idx) => {
-            const isPlanned = schedule.activeDays.includes(dow);
-            const dateForDow = weekRange.dates[idx];
-            const isDone = completedDatesSet.has(dateForDow);
-            const isToday = dateForDow === todayKey;
-            return (
-              <Pressable
-                key={dow}
-                onPress={() => handleToggleDay(dow)}
-                style={[
-                  styles.dayPill,
-                  isPlanned && styles.dayPillPlanned,
-                  isDone && styles.dayPillDone,
-                  isToday && styles.dayPillToday,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.dayPillLabel,
-                    (isPlanned || isDone) && { color: colors.text, fontWeight: '800' },
-                  ]}
-                >
-                  {DAY_LABELS_KO[dow]}
-                </Text>
-                <Text style={styles.dayPillMark}>
-                  {isDone ? '✓' : isPlanned ? '💪' : '·'}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* Split Preset Selector */}
-        <Text style={[styles.label, { marginTop: spacing.md }]}>분할 루틴 선택</Text>
-        <View style={styles.presetGrid}>
-          {SPLIT_TEMPLATES.map((tpl) => {
-            const active = schedule.preset === tpl.id;
-            return (
-              <Pressable
-                key={tpl.id}
-                onPress={() => handleChangePreset(tpl.id)}
-                style={[styles.presetCard, active && styles.presetCardActive]}
-              >
-                <Text
-                  style={[
-                    styles.presetTitle,
-                    active && { color: colors.primary },
-                  ]}
-                >
-                  {tpl.label}
-                </Text>
-                <Text style={styles.presetDesc}>{tpl.description}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* On-device Local Notification Toggle */}
-        <View style={styles.reminderRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.reminderTitle}>
-              🔔 {activePersona.name}의 요일별 응원 알림
-            </Text>
-            <Text style={styles.reminderSub}>
-              운동 예정일 오전 {schedule.reminderHour}:
-              {String(schedule.reminderMinute).padStart(2, '0')} 기기 로컬 알림 (서버 0원)
-            </Text>
-          </View>
-          <Switch
-            value={schedule.reminderEnabled}
-            onValueChange={handleToggleReminder}
-            trackColor={{ false: colors.surfaceBorder, true: colors.primaryDark }}
-            thumbColor={schedule.reminderEnabled ? colors.primary : colors.textMuted}
-          />
-        </View>
-        {reminderStatus ? (
-          <Text style={styles.reminderStatus}>{reminderStatus}</Text>
-        ) : null}
-      </Card>
-
-      {/* Today's Detailed Checklist */}
-      <Card accentBorder={todayLog?.completed ? colors.success : undefined}>
-        <SectionHeader
-          title={activeMuscle ? `오늘 루틴 · ${activeMuscle}` : '오늘은 휴식일입니다'}
+          title={activeMuscle ? `오늘 · ${activeMuscle}` : '오늘은 휴식일'}
           subtitle={
-            todayLog?.wasPivoted
-              ? '⚡ 컨디션 맞춤 자동 조절이 적용된 루틴이에요'
-              : '종목별 호흡 큐잉을 확인하며 체크해보세요'
+            todayLog?.wasPivoted ? '컨디션 맞춤 조절됨' : undefined
           }
           right={
             activeMuscle ? (
               <Badge
-                label={todayLog?.completed ? '완료됨 ✓' : '진행 중'}
+                label={todayLog?.completed ? '완료' : '진행 중'}
                 color={todayLog?.completed ? colors.success : colors.primary}
                 bg={todayLog?.completed ? colors.successSoft : colors.primarySoft}
               />
@@ -377,7 +271,8 @@ export const ScheduleScreen: React.FC = () => {
         {todayLog?.coachCheer || pivotMsg ? (
           <View style={styles.cheerBanner}>
             <Text style={styles.cheerText}>
-              {activePersona.emoji} {pivotMsg ?? todayLog?.coachCheer}
+              <Text style={styles.cheerAuthor}>{activePersona.name} </Text>
+              {pivotMsg ?? todayLog?.coachCheer}
             </Text>
           </View>
         ) : null}
@@ -402,17 +297,29 @@ export const ScheduleScreen: React.FC = () => {
                     }
                     style={styles.exMainPress}
                   >
-                    <View style={[styles.checkbox, ex.completed && styles.checkboxDone]}>
-                      {ex.completed ? <Text style={styles.checkMark}>✓</Text> : null}
+                    <View
+                      style={[
+                        styles.checkbox,
+                        ex.completed && styles.checkboxDone,
+                      ]}
+                    >
+                      {ex.completed ? (
+                        <Icon name="check" size={13} color={colors.white} strokeWidth={2.5} />
+                      ) : null}
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.exName, ex.completed && styles.exNameDone]}>
+                      <Text
+                        style={[
+                          styles.exName,
+                          ex.completed && styles.exNameDone,
+                        ]}
+                      >
                         {ex.name}
                       </Text>
                       <Text style={styles.exMeta}>
                         {ex.sets}세트 × {ex.reps}
                       </Text>
-                      <Text style={styles.exBreath}>🫁 {ex.breathingTip}</Text>
+                      <Text style={styles.exBreath}>{ex.breathingTip}</Text>
                     </View>
                   </Pressable>
 
@@ -425,141 +332,255 @@ export const ScheduleScreen: React.FC = () => {
                         guide: videoGuide,
                       })
                     }
-                    style={styles.videoPillBtn}
+                    style={styles.videoIconBtn}
+                    hitSlop={6}
                   >
-                    <Text style={styles.videoPillText}>
-                      {videoGuide ? '▶ 운동법 영상' : '🔍 영상 검색'}
-                    </Text>
+                    <Icon name="play" size={12} color={colors.text} />
                   </Pressable>
                 </View>
               );
             })}
 
-            <Button
-              title={todayLog?.completed ? '오늘 운동 완료 취소' : '오늘 운동 전체 완료 ✓'}
-              variant={todayLog?.completed ? 'secondary' : 'primary'}
-              onPress={() =>
-                toggleWorkoutCompleted(
-                  todayKey,
-                  activeMuscle ?? '오늘 운동',
-                  activeExercises
-                )
-              }
-              style={{ marginTop: spacing.sm }}
-            />
+            <View style={styles.todayBtnRow}>
+              <Button
+                title={todayLog?.completed ? '완료 취소' : '오늘 운동 완료'}
+                variant={todayLog?.completed ? 'secondary' : 'primary'}
+                size="sm"
+                onPress={() =>
+                  toggleWorkoutCompleted(
+                    todayKey,
+                    activeMuscle ?? '오늘 운동',
+                    activeExercises
+                  )
+                }
+                style={{ flex: 1 }}
+              />
+              <Button
+                title="컨디션 조절"
+                variant="secondary"
+                size="sm"
+                onPress={() => setShowPivot((v) => !v)}
+              />
+            </View>
           </View>
         ) : (
-          <Text style={styles.restInfo}>
-            충분한 수면과 단백질 보충으로 근성장을 챙기는 날! 원하면 아래 컨디션 조절로 가벼운 스트레칭 루틴을 받을 수 있어요.
-          </Text>
+          <View style={{ gap: 10 }}>
+            <Text style={styles.restInfo}>
+              수면과 단백질로 회복하는 날이에요. 가벼운 루틴이 필요하면 컨디션 조절을 열어보세요.
+            </Text>
+            <Button
+              title="가벼운 대체 루틴 받기"
+              variant="secondary"
+              size="sm"
+              onPress={() => setShowPivot((v) => !v)}
+            />
+          </View>
         )}
+
+        {showPivot ? (
+          <View style={styles.pivotBox}>
+            <Text style={styles.label}>오늘 컨디션이나 불편한 부위</Text>
+            <View style={styles.condChips}>
+              {CONDITION_PRESETS.map((c) => (
+                <Pressable
+                  key={c}
+                  style={styles.condChip}
+                  onPress={() => setConditionNote(c)}
+                >
+                  <Text style={styles.condChipText}>{c}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <TextInput
+              value={conditionNote}
+              onChangeText={setConditionNote}
+              placeholder="직접 입력 (예: 무릎이 살짝 뻐근함)"
+              placeholderTextColor={colors.textMuted}
+              style={styles.input}
+            />
+            <Button
+              title="오늘 루틴 자동 조절"
+              size="sm"
+              loading={pivoting}
+              disabled={!conditionNote.trim()}
+              onPress={handlePivotWorkout}
+              style={{ marginTop: spacing.sm }}
+            />
+            <ExternalAIHandoffBar
+              taskTitle="컨디션 기반 오늘 루틴 자동 조절"
+              taskInstruction={`원래 오늘 예정 부위: ${
+                activeMuscle ?? '회복일'
+              }\n오늘 컨디션/통증: ${
+                conditionNote.trim() || '컨디션이 살짝 떨어짐'
+              }\n내 부상 이력과 컨디션을 고려해서 안전하게 할 수 있는 오늘 대체 루틴 3~4종목과 호흡 팁을 캐릭터 말투로 짜주세요.`}
+            />
+          </View>
+        ) : null}
       </Card>
 
-      {/* Condition Auto-Pivot Feature */}
+      {/* 2. Weekly Days & Frequency */}
       <Card>
-        <SectionHeader
-          title="⚡ 컨디션·통증 기반 당일 루틴 자동 조절"
-          subtitle="피곤하거나 특정 관절이 불편하면 AI가 안전한 대체 루틴으로 바꿔줘요"
-        />
+        <SectionHeader title="주간 일정" />
 
-        <View style={styles.condChips}>
-          {CONDITION_PRESETS.map((c) => (
-            <Pressable
-              key={c}
-              style={styles.condChip}
-              onPress={() => setConditionNote(c)}
-            >
-              <Text style={styles.condChipText}>{c}</Text>
-            </Pressable>
-          ))}
+        <View style={styles.weekStrip}>
+          {ORDERED_WEEK_DAYS.map((dow, idx) => {
+            const isPlanned = schedule.activeDays.includes(dow);
+            const dateForDow = weekRange.dates[idx];
+            const isDone = completedDatesSet.has(dateForDow);
+            const isToday = dateForDow === todayKey;
+            return (
+              <Pressable
+                key={dow}
+                onPress={() => handleToggleDay(dow)}
+                style={styles.dayCol}
+              >
+                <View
+                  style={[
+                    styles.dayCircle,
+                    isPlanned && styles.dayCirclePlanned,
+                    isDone && styles.dayCircleDone,
+                  ]}
+                >
+                  {isDone ? (
+                    <Icon name="check" size={16} color={colors.white} strokeWidth={2.4} />
+                  ) : (
+                    <Text
+                      style={[
+                        styles.dayCircleText,
+                        isPlanned && styles.dayCircleTextActive,
+                      ]}
+                    >
+                      {DAY_LABELS_KO[dow]}
+                    </Text>
+                  )}
+                </View>
+                <View
+                  style={[
+                    styles.todayDot,
+                    !isToday && { opacity: 0 },
+                  ]}
+                />
+              </Pressable>
+            );
+          })}
         </View>
 
-        <TextInput
-          value={conditionNote}
-          onChangeText={setConditionNote}
-          placeholder="오늘 컨디션이나 불편한 부위를 적어주세요"
-          placeholderTextColor={colors.textMuted}
-          style={styles.input}
-        />
+        <View style={styles.freqRow}>
+          {[2, 3, 4, 5, 6].map((cnt) => {
+            const active = schedule.weeklyTargetCount === cnt;
+            return (
+              <Pressable
+                key={cnt}
+                onPress={() => handleChangeWeeklyTarget(cnt)}
+                style={[styles.freqBtn, active && styles.freqBtnActive]}
+              >
+                <Text style={[styles.freqText, active && styles.freqTextActive]}>
+                  주 {cnt}회
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
-        <Button
-          title={`${activePersona.emoji} 오늘 루틴 안전하게 자동 변경`}
-          variant="secondary"
-          loading={pivoting}
-          disabled={!conditionNote.trim()}
-          onPress={handlePivotWorkout}
-          style={{ marginTop: spacing.sm }}
-        />
+        <Text style={[styles.label, { marginTop: spacing.lg }]}>분할 루틴</Text>
+        <View style={styles.presetList}>
+          {SPLIT_TEMPLATES.map((tpl) => {
+            const active = schedule.preset === tpl.id;
+            return (
+              <Pressable
+                key={tpl.id}
+                onPress={() => handleChangePreset(tpl.id)}
+                style={styles.presetRow}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.presetTitle, active && { color: colors.white }]}>
+                    {tpl.label}
+                  </Text>
+                  <Text style={styles.presetDesc}>{tpl.description}</Text>
+                </View>
+                <View style={[styles.radio, active && styles.radioActive]}>
+                  {active ? <View style={styles.radioDot} /> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
 
-        <ExternalAIHandoffBar
-          taskTitle="컨디션 기반 오늘 루틴 자동 조절"
-          taskInstruction={`원래 오늘 예정 부위: ${
-            activeMuscle ?? '회복일'
-          }\n오늘 컨디션/통증: ${
-            conditionNote.trim() || '컨디션이 살짝 떨어짐'
-          }\n내 부상 이력과 컨디션을 고려해서 안전하게 할 수 있는 오늘 대체 루틴 3~4종목과 호흡 팁을 캐릭터 말투로 짜주세요.`}
-        />
+        <View style={styles.reminderRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.reminderTitle}>운동 예정일 응원 알림</Text>
+            <Text style={styles.reminderSub}>
+              오전 {schedule.reminderHour}:
+              {String(schedule.reminderMinute).padStart(2, '0')} · {activePersona.name}
+            </Text>
+          </View>
+          <Toggle
+            value={schedule.reminderEnabled}
+            onValueChange={handleToggleReminder}
+          />
+        </View>
+        {reminderStatus ? (
+          <Text style={styles.reminderStatus}>{reminderStatus}</Text>
+        ) : null}
       </Card>
 
-      {/* Full Weekly Split Map (Tappable to edit any day!) */}
+      {/* 3. Weekly Split Map */}
       <Card>
         <SectionHeader
-          title="요일별 부위 스케줄"
-          subtitle="원하는 요일을 눌러 부위·종목·휴식일을 자유롭게 변경하세요"
+          title="요일별 부위"
+          subtitle="탭해서 부위나 종목을 변경할 수 있어요"
           right={
             schedule.preset === 'custom' ? (
-              <Badge label="커스텀" color={colors.accent} bg={colors.accentSoft} />
+              <Badge label="커스텀" color={colors.primary} bg={colors.primarySoft} />
             ) : null
           }
         />
-        <View style={{ gap: 8 }}>
-          {ORDERED_WEEK_DAYS.map((dow) => {
+        <View>
+          {ORDERED_WEEK_DAYS.map((dow, i) => {
             const plan = schedule.plansByDay[dow];
+            const isToday = dow === todayDow;
             return (
               <Pressable
                 key={dow}
                 onPress={() => setEditingDay(dow)}
                 style={[
                   styles.mapRow,
-                  dow === todayDow && styles.mapRowToday,
+                  i > 0 && styles.mapRowBorder,
                 ]}
               >
-                <View
+                <Text
                   style={[
-                    styles.mapDayBadge,
-                    dow === todayDow && { borderColor: colors.primary, borderWidth: 1.5 },
+                    styles.mapDay,
+                    isToday && { color: colors.primary, fontWeight: '700' },
                   ]}
                 >
-                  <Text style={styles.mapDayText}>{DAY_LABELS_KO[dow]}</Text>
-                </View>
+                  {DAY_LABELS_KO[dow]}
+                </Text>
                 <View style={{ flex: 1 }}>
                   <Text
                     style={[
                       styles.mapMuscle,
-                      !plan && { color: colors.textMuted },
+                      !plan && { color: colors.textMuted, fontWeight: '400' },
                     ]}
                   >
-                    {plan ? plan.muscleGroup : '휴식 / 회복'}
+                    {plan ? plan.muscleGroup : '휴식'}
                   </Text>
                   {plan ? (
                     <Text style={styles.mapSub} numberOfLines={1}>
-                      {plan.exercises.length}종목 ·{' '}
-                      {plan.exercises.map((e) => e.name.split('(')[0].trim()).join(', ')}
+                      {plan.exercises.map((e) => e.name.split('(')[0].trim()).join(' · ')}
                     </Text>
                   ) : null}
                 </View>
-                <Text style={styles.editTag}>변경 ›</Text>
+                <Icon name="chevronRight" size={16} color={colors.textMuted} />
               </Pressable>
             );
           })}
         </View>
       </Card>
-      {/* Full 27-Exercise Video Guide Library */}
-      <Card>
-        <SectionHeader
-          title="🎬 운동법 가이드 영상 27종"
-          subtitle="종목을 누르면 앱 안에서 바로 자세 쇼츠를 볼 수 있어요"
-        />
+
+      {/* 4. Exercise Video Library */}
+      <Card style={{ borderBottomWidth: 0 }}>
+        <SectionHeader title="운동법 쇼츠" subtitle={`${EXERCISE_VIDEOS.length}종`} />
 
         <ScrollView
           horizontal
@@ -596,13 +617,13 @@ export const ScheduleScreen: React.FC = () => {
               }
               style={styles.videoGridItem}
             >
-              <Text style={styles.videoGridNum}>
-                {String(vid.number).padStart(2, '0')} · {vid.categoryLabel}
-              </Text>
+              <View style={styles.videoGridTop}>
+                <Text style={styles.videoGridCat}>{vid.categoryLabel}</Text>
+                <Icon name="play" size={11} color={colors.textSecondary} />
+              </View>
               <Text style={styles.videoGridName} numberOfLines={1}>
                 {vid.name}
               </Text>
-              <Text style={styles.videoGridPlay}>▶ 쇼츠 보기</Text>
             </Pressable>
           ))}
         </View>
@@ -630,197 +651,196 @@ export const ScheduleScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 32 },
-  label: { color: colors.textSecondary, fontSize: 12, fontWeight: '700', marginBottom: 8 },
-  freqRow: { flexDirection: 'row', gap: 6 },
-  freqBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-  },
-  freqBtnActive: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
-  },
-  freqText: { color: colors.textSecondary, fontSize: 12, fontWeight: '700' },
-  freqTextActive: { color: colors.primary },
-  weekStrip: { flexDirection: 'row', gap: 6 },
-  dayPill: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    gap: 4,
-  },
-  dayPillPlanned: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  dayPillDone: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  dayPillToday: { borderWidth: 2, borderColor: colors.primary },
-  dayPillLabel: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
-  dayPillMark: { color: colors.primary, fontSize: 12, fontWeight: '800' },
-  presetGrid: { gap: 8 },
-  presetCard: {
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-  },
-  presetCardActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  presetTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
-  presetDesc: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
-  reminderRow: {
+  content: { paddingBottom: 32 },
+  topBar: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: spacing.md,
-    marginTop: spacing.lg,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceBorder,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.surfaceBorder,
   },
-  reminderTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  reminderSub: { color: colors.textSecondary, fontSize: 11, marginTop: 2 },
-  reminderStatus: { color: colors.accent, fontSize: 12, marginTop: 8, lineHeight: 18 },
+  screenTitle: { color: colors.white, fontSize: 18, fontWeight: '700', letterSpacing: -0.4 },
+  freqSummary: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
+  label: { color: colors.textSecondary, fontSize: 12, fontWeight: '600', marginBottom: 8 },
   cheerBanner: {
     backgroundColor: colors.surfaceElevated,
     borderRadius: radii.md,
     padding: spacing.md,
     marginBottom: spacing.md,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.primary,
   },
-  cheerText: { color: colors.text, fontSize: 13, lineHeight: 20 },
-  exerciseList: { gap: 10 },
+  cheerText: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
+  cheerAuthor: { color: colors.white, fontWeight: '700' },
+  exerciseList: { gap: 2 },
   exRow: {
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 11,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.surfaceBorder,
     gap: 10,
   },
+  exRowDone: { opacity: 0.55 },
   exMainPress: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: spacing.md,
+    gap: 12,
   },
-  exRowDone: { opacity: 0.65, borderColor: colors.success },
-  videoPillBtn: {
-    alignSelf: 'flex-start',
-    marginLeft: 34,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: radii.full,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: colors.textMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
   },
-  videoPillText: {
-    color: colors.primary,
-    fontSize: 11,
-    fontWeight: '800',
+  checkboxDone: { backgroundColor: colors.primary, borderColor: colors.primary },
+  exName: { color: colors.white, fontSize: 14, fontWeight: '600' },
+  exNameDone: { textDecorationLine: 'line-through', color: colors.textSecondary },
+  exMeta: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
+  exBreath: { color: colors.textMuted, fontSize: 12, marginTop: 3, lineHeight: 17 },
+  videoIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  catRow: { gap: 6, paddingBottom: spacing.md },
-  catChip: {
+  todayBtnRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  restInfo: { color: colors.textSecondary, fontSize: 13, lineHeight: 20 },
+  pivotBox: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.surfaceBorder,
+  },
+  condChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: spacing.sm },
+  condChip: {
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: radii.full,
     backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
   },
-  catChipActive: {
-    backgroundColor: colors.primarySoft,
+  condChipText: { color: colors.textSecondary, fontSize: 12 },
+  input: {
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    color: colors.text,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 14,
+  },
+  weekStrip: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: spacing.md },
+  dayCol: { alignItems: 'center', gap: 5 },
+  dayCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  dayCirclePlanned: {
+    backgroundColor: colors.bg,
+    borderColor: colors.white,
+  },
+  dayCircleDone: {
+    backgroundColor: colors.primary,
     borderColor: colors.primary,
   },
+  dayCircleText: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
+  dayCircleTextActive: { color: colors.white, fontWeight: '700' },
+  todayDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.primary },
+  freqRow: { flexDirection: 'row', gap: 6 },
+  freqBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: radii.full,
+    alignItems: 'center',
+    backgroundColor: colors.surfaceElevated,
+  },
+  freqBtnActive: { backgroundColor: colors.white },
+  freqText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  freqTextActive: { color: colors.black, fontWeight: '700' },
+  presetList: {},
+  presetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.surfaceBorder,
+    gap: spacing.md,
+  },
+  presetTitle: { color: colors.textSecondary, fontSize: 14, fontWeight: '600' },
+  presetDesc: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+  radio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: colors.textMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioActive: { borderColor: colors.primary },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
+  reminderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.md,
+  },
+  reminderTitle: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  reminderSub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+  reminderStatus: { color: colors.primary, fontSize: 11, marginTop: 6, lineHeight: 16 },
+  mapRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 12,
+  },
+  mapRowBorder: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.surfaceBorder,
+  },
+  mapDay: { width: 22, color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
+  mapMuscle: { color: colors.white, fontSize: 14, fontWeight: '600' },
+  mapSub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+  catRow: { gap: 6, paddingBottom: spacing.md },
+  catChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+    backgroundColor: colors.surfaceElevated,
+  },
+  catChipActive: { backgroundColor: colors.white },
   catChipText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
-  catChipTextActive: { color: colors.primary, fontWeight: '800' },
+  catChipTextActive: { color: colors.black, fontWeight: '700' },
   videoGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
   videoGridItem: {
-    width: '48%',
+    width: '48.5%',
     backgroundColor: colors.surfaceElevated,
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    padding: spacing.sm,
-    gap: 3,
-  },
-  videoGridNum: { color: colors.textMuted, fontSize: 10, fontWeight: '700' },
-  videoGridName: { color: colors.text, fontSize: 13, fontWeight: '800' },
-  videoGridPlay: { color: colors.primary, fontSize: 11, fontWeight: '700', marginTop: 2 },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: colors.textMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  checkboxDone: { backgroundColor: colors.success, borderColor: colors.success },
-  checkMark: { color: colors.bg, fontSize: 13, fontWeight: '900' },
-  exName: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  exNameDone: { textDecorationLine: 'line-through', color: colors.textSecondary },
-  exMeta: { color: colors.primary, fontSize: 12, fontWeight: '600', marginTop: 2 },
-  exBreath: { color: colors.textSecondary, fontSize: 12, marginTop: 4, lineHeight: 17 },
-  restInfo: { color: colors.textSecondary, fontSize: 13, lineHeight: 20 },
-  condChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: spacing.sm },
-  condChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radii.full,
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-  },
-  condChipText: { color: colors.textSecondary, fontSize: 12 },
-  input: {
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    color: colors.text,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 13,
+    paddingVertical: 11,
+    gap: 4,
   },
-  mapRow: {
+  videoGridTop: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.md,
-    padding: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
   },
-  mapRowToday: {
-    borderColor: colors.primary,
-  },
-  mapDayBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mapDayText: { color: colors.text, fontSize: 12, fontWeight: '800' },
-  mapMuscle: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  mapSub: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
-  editTag: { color: colors.primary, fontSize: 12, fontWeight: '800', paddingHorizontal: 4 },
+  videoGridCat: { color: colors.textMuted, fontSize: 11, fontWeight: '500' },
+  videoGridName: { color: colors.white, fontSize: 13, fontWeight: '600' },
 });

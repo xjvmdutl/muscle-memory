@@ -18,20 +18,17 @@ export function stripEmoji(text: string): string {
   return text.replace(EMOJI_RE, '').replace(/\s{2,}/g, ' ').trim();
 }
 
+/**
+ * Instagram-style edge-to-edge feed section separated by a crisp hairline divider.
+ * No heavy rounded grey box wrappers.
+ */
 export const Card: React.FC<{
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
-  /** Ignored: cards are rendered flat for a calmer look. Kept for call-site compatibility. */
+  /** Ignored: rendered edge-to-edge for a clean Instagram feed rhythm. */
   accentBorder?: string;
 }> = ({ children, style }) => (
-  <View
-    style={[
-      styles.card,
-      style,
-    ]}
-  >
-    {children}
-  </View>
+  <View style={[styles.section, style]}>{children}</View>
 );
 
 export const Button: React.FC<{
@@ -63,25 +60,25 @@ export const Button: React.FC<{
         variant === 'secondary' && styles.btnSecondary,
         variant === 'ghost' && styles.btnGhost,
         variant === 'danger' && styles.btnDanger,
-        pressed && !isDisabled ? { opacity: 0.82 } : null,
-        isDisabled ? { opacity: 0.5 } : null,
+        pressed && !isDisabled ? { opacity: 0.72 } : null,
+        isDisabled ? { opacity: 0.45 } : null,
         style,
       ]}
     >
       {loading ? (
         <ActivityIndicator
           size="small"
-          color={variant === 'primary' ? colors.bg : colors.text}
+          color={variant === 'primary' ? colors.white : colors.text}
         />
       ) : (
         <Text
           style={[
             styles.btnText,
-            size === 'sm' ? { fontSize: 13 } : { fontSize: 15 },
-            variant === 'primary' && { color: colors.bg, fontWeight: '700' },
+            size === 'sm' ? { fontSize: 13 } : { fontSize: 14 },
+            variant === 'primary' && { color: colors.white, fontWeight: '600' },
             variant === 'secondary' && { color: colors.text, fontWeight: '600' },
-            variant === 'ghost' && { color: colors.textSecondary, fontWeight: '600' },
-            variant === 'danger' && { color: colors.danger, fontWeight: '700' },
+            variant === 'ghost' && { color: colors.primary, fontWeight: '600' },
+            variant === 'danger' && { color: colors.danger, fontWeight: '600' },
           ]}
         >
           {title}
@@ -95,7 +92,7 @@ export const Badge: React.FC<{
   label: string;
   color?: string;
   bg?: string;
-}> = ({ label, color = colors.primary, bg = colors.primarySoft }) => (
+}> = ({ label, color = colors.textSecondary, bg = colors.surfaceElevated }) => (
   <View style={[styles.badge, { backgroundColor: bg }]}>
     <Text style={[styles.badgeText, { color }]}>{label}</Text>
   </View>
@@ -106,7 +103,7 @@ export const ProgressBar: React.FC<{
   max: number;
   color?: string;
   height?: number;
-}> = ({ value, max, color = colors.primary, height = 8 }) => {
+}> = ({ value, max, color = colors.primary, height = 3 }) => {
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   return (
     <View style={[styles.progressTrack, { height }]}>
@@ -133,6 +130,20 @@ export const SectionHeader: React.FC<{
   </View>
 );
 
+export const Toggle: React.FC<{
+  value: boolean;
+  onValueChange: (next: boolean) => void;
+}> = ({ value, onValueChange }) => (
+  <Pressable
+    onPress={() => onValueChange(!value)}
+    accessibilityRole="switch"
+    accessibilityState={{ checked: value }}
+    style={[styles.toggleTrack, value && styles.toggleTrackOn]}
+  >
+    <View style={[styles.toggleThumb, value && styles.toggleThumbOn]} />
+  </Pressable>
+);
+
 export const PersonaAvatar: React.FC<{
   persona: TrainerPersona;
   size?: number;
@@ -148,19 +159,21 @@ export const PersonaAvatar: React.FC<{
 );
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    padding: spacing.xl,
+  section: {
+    backgroundColor: colors.bg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.surfaceBorder,
   },
   button: {
-    borderRadius: radii.md,
+    borderRadius: radii.sm,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
   },
   buttonMd: {
-    paddingVertical: 12,
+    paddingVertical: 11,
     paddingHorizontal: 16,
   },
   buttonSm: {
@@ -171,7 +184,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   btnSecondary: {
-    backgroundColor: colors.surfaceElevated,
+    backgroundColor: colors.surfaceMuted,
   },
   btnGhost: {
     backgroundColor: 'transparent',
@@ -180,21 +193,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerSoft,
   },
   btnText: {
-    letterSpacing: 0.2,
+    letterSpacing: -0.1,
   },
   badge: {
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: radii.full,
     alignSelf: 'flex-start',
   },
   badgeText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   progressTrack: {
     width: '100%',
-    backgroundColor: colors.surfaceElevated,
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radii.full,
     overflow: 'hidden',
   },
@@ -211,19 +224,33 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.3,
   },
   sectionSubtitle: {
     color: colors.textMuted,
-    fontSize: 13,
-    marginTop: 4,
+    fontSize: 12,
+    marginTop: 2,
   },
-  avatar: {
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1.8,
-    alignItems: 'center',
+  toggleTrack: {
+    width: 44,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.surfaceMuted,
+    padding: 2,
     justifyContent: 'center',
+  },
+  toggleTrackOn: {
+    backgroundColor: colors.primary,
+  },
+  toggleThumb: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.white,
+  },
+  toggleThumbOn: {
+    alignSelf: 'flex-end',
   },
 });

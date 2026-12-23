@@ -13,6 +13,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { colors, radii, spacing } from '../theme/tokens';
 import { useApp } from '../store/AppContext';
 import { Badge, Button, Card, SectionHeader } from '../components/ui/Primitives';
+import { Icon } from '../components/ui/Icons';
 import { ExternalAIHandoffBar } from '../components/ExternalAIHandoffBar';
 import { ExerciseVideoModal } from '../components/ExerciseVideoModal';
 import { findExerciseVideo } from '../data/exerciseVideos';
@@ -20,6 +21,12 @@ import { COMMON_EXERCISES } from '../utils/splits';
 import { analyzeWorkoutFormWithAI } from '../services/ai/client';
 import { createId, formatDateKey } from '../utils/date';
 import { FormCue } from '../types';
+
+const EXP_LABEL: Record<string, string> = {
+  beginner: '입문',
+  intermediate: '중급',
+  advanced: '고급',
+};
 
 export const FormLabScreen: React.FC = () => {
   const { state, aiConfig, activePersona, addFormAnalysis, deleteFormAnalysis } = useApp();
@@ -117,15 +124,15 @@ export const FormLabScreen: React.FC = () => {
   };
 
   const severityStyle = (sev: FormCue['severity']) => {
-    if (sev === 'good') return { label: 'GOOD', color: colors.success, bg: colors.successSoft };
-    if (sev === 'fix') return { label: '교정 필요', color: colors.danger, bg: colors.dangerSoft };
+    if (sev === 'good') return { label: '좋음', color: colors.success, bg: colors.successSoft };
+    if (sev === 'fix') return { label: '교정', color: colors.danger, bg: colors.dangerSoft };
     return { label: '주의', color: colors.warning, bg: colors.warningSoft };
   };
 
   const focusLabel = (focus: FormCue['focus']) => {
-    if (focus === 'breathing') return '🫁 호흡';
-    if (focus === 'tempo') return '⏱️ 템포';
-    return '🦴 자세';
+    if (focus === 'breathing') return '호흡';
+    if (focus === 'tempo') return '템포';
+    return '자세';
   };
 
   return (
@@ -134,32 +141,33 @@ export const FormLabScreen: React.FC = () => {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* Body-aware Context Strip */}
-      <Card accentBorder={colors.accent}>
-        <Text style={styles.contextHead}>🧠 내 몸 맞춤 티칭 컨텍스트</Text>
-        <Text style={styles.contextLine}>
-          신체: {state.profile.heightCm}cm / {state.profile.weightKg}kg ({state.profile.experience})
+      {/* Clean Top Bar */}
+      <View style={styles.topBar}>
+        <Text style={styles.screenTitle}>자세 분석</Text>
+        <Text style={styles.bodyChip}>
+          {state.profile.heightCm}cm · {state.profile.weightKg}kg ·{' '}
+          {EXP_LABEL[state.profile.experience] ?? state.profile.experience}
         </Text>
-        <Text style={styles.contextLine}>
-          체형·가동성: {state.profile.bodyNotes || '설정에서 체형/유연성 메모를 적으면 더 정확해져요'}
-        </Text>
-        <Text style={styles.contextLine}>
-          부상·통증: {state.profile.injuries || '등록된 부상 이력 없음'}
-        </Text>
-      </Card>
+      </View>
 
-      {/* Video Upload & Analysis Form */}
+      {/* Video Upload & Analysis Studio */}
       <Card>
         <SectionHeader
-          title="🎥 운동 영상 자세 & 호흡 분석"
-          subtitle={
-            aiConfig.provider === 'gemini'
-              ? 'Gemini 네이티브 영상 분석 지원 (12MB 초과 시 키프레임 자동 전환)'
-              : '온디바이스 6-키프레임 자동 추출 → AI 자세·호흡 분석 (서버 비용 0원)'
+          title="운동 종목"
+          right={
+            matchedGuide ? (
+              <Pressable
+                onPress={() => setGuideModalOpen(true)}
+                style={styles.guideLink}
+                hitSlop={6}
+              >
+                <Icon name="play" size={11} color={colors.primary} />
+                <Text style={styles.guideLinkText}>모범 자세</Text>
+              </Pressable>
+            ) : null
           }
         />
 
-        <Text style={styles.fieldLabel}>1. 운동 종목 선택</Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -187,74 +195,54 @@ export const FormLabScreen: React.FC = () => {
         <TextInput
           value={customExercise}
           onChangeText={setCustomExercise}
-          placeholder="직접 입력 (예: 스모 데드리프트, 덤벨 숄더프레스)"
+          placeholder="직접 입력 (예: 스모 데드리프트)"
           placeholderTextColor={colors.textMuted}
           style={styles.input}
         />
 
-        {matchedGuide ? (
-          <Pressable
-            onPress={() => setGuideModalOpen(true)}
-            style={styles.refVideoBtn}
-          >
-            <Text style={styles.refVideoText}>
-              ▶ {matchedGuide.name} 모범 자세 쇼츠 먼저 보기
-            </Text>
-          </Pressable>
-        ) : null}
-
-        <Text style={[styles.fieldLabel, { marginTop: spacing.md }]}>
-          2. 운동 영상 업로드 (측면 45도 5~15초 권장)
-        </Text>
-
+        <Text style={styles.fieldLabel}>영상 올리기 (측면 5~15초 권장)</Text>
         <View style={styles.videoActions}>
-          <Button
-            title="📹 바로 촬영"
-            variant="secondary"
-            size="sm"
+          <Pressable
+            style={styles.mediaBtn}
             onPress={() => handlePickVideo(true)}
-            style={{ flex: 1 }}
-          />
-          <Button
-            title="🎞️ 갤러리에서 영상 선택"
-            variant="secondary"
-            size="sm"
+          >
+            <Icon name="video" size={17} color={colors.text} />
+            <Text style={styles.mediaBtnText}>바로 촬영</Text>
+          </Pressable>
+          <Pressable
+            style={styles.mediaBtn}
             onPress={() => handlePickVideo(false)}
-            style={{ flex: 1 }}
-          />
+          >
+            <Icon name="image" size={17} color={colors.text} />
+            <Text style={styles.mediaBtnText}>갤러리</Text>
+          </Pressable>
         </View>
 
         {videoUri ? (
           <View style={styles.videoSelected}>
+            <Icon name="check" size={15} color={colors.success} />
             <Text style={styles.videoSelectedText} numberOfLines={1}>
-              ✅ 영상 준비 완료 {videoDurationMs ? `(${Math.round(videoDurationMs / 1000)}초)` : ''}
+              영상 준비됨 {videoDurationMs ? `(${Math.round(videoDurationMs / 1000)}초)` : ''}
             </Text>
-            <Pressable onPress={() => setVideoUri(undefined)}>
-              <Text style={styles.removeText}>제거</Text>
+            <Pressable onPress={() => setVideoUri(undefined)} hitSlop={8}>
+              <Icon name="close" size={16} color={colors.textMuted} />
             </Pressable>
           </View>
-        ) : (
-          <Text style={styles.hintText}>
-            💡 영상 없이 종목 + 고민 메모만 적고 눌러도 맞춤 자세·호흡 큐잉을 받을 수 있어요.
-          </Text>
-        )}
+        ) : null}
 
-        <Text style={[styles.fieldLabel, { marginTop: spacing.md }]}>
-          3. 불편한 느낌이나 중점 질문 (선택)
-        </Text>
         <TextInput
           value={userNotes}
           onChangeText={setUserNotes}
-          placeholder="예: 내려갈 때 허리가 말리는 느낌이고 숨을 언제 내쉴지 모르겠어요"
+          placeholder="불편한 느낌이나 궁금한 점 (선택 · 영상 없이 질문만 해도 OK)"
           placeholderTextColor={colors.textMuted}
-          style={[styles.input, { minHeight: 68, textAlignVertical: 'top' }]}
+          style={[styles.input, styles.notesInput]}
           multiline
         />
 
         {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
 
         <Button
-          title={`${activePersona.emoji} 자세·호흡 맞춤 티칭 받기`}
+          title="자세·호흡 티칭 받기"
           loading={analyzing}
           onPress={handleAnalyze}
           style={{ marginTop: spacing.md }}
@@ -267,117 +255,109 @@ export const FormLabScreen: React.FC = () => {
           }\n내 고민/불편감: ${
             userNotes.trim() || '전반적인 자세와 호흡 타이밍 체크 요청'
           }\n첨부할 운동 영상을 보고 내 체형과 부상 이력에 맞춰 1) 자세 교정 체크포인트 2) 들숨·복압·날숨 호흡 타이밍 3) 바로 적용할 드릴 2가지를 캐릭터 말투로 알려주세요.`}
-          hint="토큰 없이 Gemini/ChatGPT 앱을 열면 프롬프트가 자동 준비됩니다. 운동 영상만 첨부해서 전송하면 끝!"
         />
       </Card>
 
       {/* Form Analysis History */}
-      <SectionHeader
-        title="최근 자세·호흡 분석 리포트"
-        subtitle={`총 ${state.formAnalyses.length}건 저장됨`}
-      />
+      <Card style={{ borderBottomWidth: 0 }}>
+        <SectionHeader
+          title="분석 기록"
+          subtitle={state.formAnalyses.length > 0 ? `${state.formAnalyses.length}건` : undefined}
+        />
 
-      {state.formAnalyses.length === 0 ? (
-        <Card>
+        {state.formAnalyses.length === 0 ? (
           <Text style={styles.emptyText}>
-            아직 분석 기록이 없습니다. 위에서 운동 영상을 선택하거나 바로 체험해보세요!
+            아직 분석 기록이 없어요. 위에서 영상을 올리거나 질문을 입력해보세요.
           </Text>
-        </Card>
-      ) : (
-        state.formAnalyses.map((record) => (
-          <Card key={record.id}>
-            <View style={styles.reportTop}>
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <Text style={styles.reportExercise}>{record.exerciseName}</Text>
-                  {record.isDemo ? (
-                    <Badge label="DEMO" color={colors.warning} bg={colors.warningSoft} />
-                  ) : null}
-                </View>
-                <Text style={styles.reportMeta}>
-                  {record.date} · {record.analyzedWith}
-                </Text>
-              </View>
-              <Pressable onPress={() => deleteFormAnalysis(record.id)}>
-                <Text style={styles.removeText}>삭제</Text>
-              </Pressable>
-            </View>
-
-            {record.thumbnailUri ? (
-              <Image
-                source={{ uri: record.thumbnailUri }}
-                style={styles.thumbImg}
-              />
-            ) : null}
-
-            {/* Score Trio */}
-            <View style={styles.scoreRow}>
-              <View style={styles.scoreBox}>
-                <Text style={styles.scoreVal}>{record.overallScore}</Text>
-                <Text style={styles.scoreLbl}>종합 점수</Text>
-              </View>
-              <View style={styles.scoreBox}>
-                <Text style={[styles.scoreVal, { color: colors.accent }]}>
-                  {record.postureScore}
-                </Text>
-                <Text style={styles.scoreLbl}>자세 정렬</Text>
-              </View>
-              <View style={styles.scoreBox}>
-                <Text style={[styles.scoreVal, { color: colors.purple }]}>
-                  {record.breathingScore}
-                </Text>
-                <Text style={styles.scoreLbl}>호흡·복압</Text>
-              </View>
-            </View>
-
-            {/* Breathing Guide Highlight */}
-            <View style={styles.breathingBox}>
-              <Text style={styles.breathingHead}>🫁 호흡 리듬 가이드</Text>
-              <Text style={styles.breathingText}>{record.breathingGuide}</Text>
-            </View>
-
-            {/* Timestamped Cues */}
-            {record.cues.length > 0 ? (
-              <View style={styles.cueList}>
-                <Text style={styles.subTitle}>체크포인트별 피드백</Text>
-                {record.cues.map((cue, idx) => {
-                  const st = severityStyle(cue.severity);
-                  return (
-                    <View key={idx} style={styles.cueCard}>
-                      <View style={styles.cueHeader}>
-                        <Badge label={cue.timestamp} color={colors.text} bg={colors.bg} />
-                        <Badge label={focusLabel(cue.focus)} color={colors.accent} bg={colors.accentSoft} />
-                        <Badge label={st.label} color={st.color} bg={st.bg} />
-                      </View>
-                      <Text style={styles.cueObs}>{cue.observation}</Text>
-                      <Text style={styles.cueFix}>👉 {cue.correction}</Text>
+        ) : (
+          <View style={styles.historyList}>
+            {state.formAnalyses.map((record) => (
+              <View key={record.id} style={styles.reportPost}>
+                <View style={styles.reportTop}>
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.reportTitleRow}>
+                      <Text style={styles.reportExercise}>{record.exerciseName}</Text>
+                      {record.isDemo ? (
+                        <Badge label="DEMO" color={colors.warning} bg={colors.warningSoft} />
+                      ) : null}
                     </View>
-                  );
-                })}
-              </View>
-            ) : null}
+                    <Text style={styles.reportMeta}>
+                      {record.date} · {record.analyzedWith}
+                    </Text>
+                  </View>
+                  <Pressable onPress={() => deleteFormAnalysis(record.id)} hitSlop={8}>
+                    <Icon name="trash" size={16} color={colors.textMuted} />
+                  </Pressable>
+                </View>
 
-            {/* Body-tailored Drills */}
-            {record.bodyTailoredTips.length > 0 ? (
-              <View style={styles.tipsBox}>
-                <Text style={styles.subTitle}>내 체형 맞춤 교정 팁</Text>
-                {record.bodyTailoredTips.map((tip, i) => (
-                  <Text key={i} style={styles.tipItem}>
-                    • {tip}
-                  </Text>
-                ))}
-              </View>
-            ) : null}
+                {record.thumbnailUri ? (
+                  <Image
+                    source={{ uri: record.thumbnailUri }}
+                    style={styles.thumbImg}
+                  />
+                ) : null}
 
-            {/* Coach Summary */}
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryText}>
-                {activePersona.emoji} {record.coachSummary}
-              </Text>
-            </View>
-          </Card>
-        ))
-      )}
+                {/* 3-Column Score Strip */}
+                <View style={styles.scoreRow}>
+                  <View style={styles.scoreBox}>
+                    <Text style={styles.scoreVal}>{record.overallScore}</Text>
+                    <Text style={styles.scoreLbl}>종합</Text>
+                  </View>
+                  <View style={styles.scoreBox}>
+                    <Text style={styles.scoreVal}>{record.postureScore}</Text>
+                    <Text style={styles.scoreLbl}>자세</Text>
+                  </View>
+                  <View style={styles.scoreBox}>
+                    <Text style={styles.scoreVal}>{record.breathingScore}</Text>
+                    <Text style={styles.scoreLbl}>호흡</Text>
+                  </View>
+                </View>
+
+                <View style={styles.breathingBox}>
+                  <Text style={styles.breathingHead}>호흡 리듬</Text>
+                  <Text style={styles.breathingText}>{record.breathingGuide}</Text>
+                </View>
+
+                {record.cues.length > 0 ? (
+                  <View style={styles.cueList}>
+                    {record.cues.map((cue, idx) => {
+                      const st = severityStyle(cue.severity);
+                      return (
+                        <View key={idx} style={styles.cueRow}>
+                          <View style={styles.cueMeta}>
+                            <Text style={styles.cueTime}>{cue.timestamp}</Text>
+                            <Badge label={focusLabel(cue.focus)} />
+                            <Badge label={st.label} color={st.color} bg={st.bg} />
+                          </View>
+                          <Text style={styles.cueObs}>{cue.observation}</Text>
+                          <Text style={styles.cueFix}>{cue.correction}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
+
+                {record.bodyTailoredTips.length > 0 ? (
+                  <View style={styles.tipsBox}>
+                    <Text style={styles.subTitle}>체형 맞춤 팁</Text>
+                    {record.bodyTailoredTips.map((tip, i) => (
+                      <Text key={i} style={styles.tipItem}>
+                        · {tip}
+                      </Text>
+                    ))}
+                  </View>
+                ) : null}
+
+                <Text style={styles.commentLine}>
+                  <Text style={styles.commentAuthor}>{activePersona.name} </Text>
+                  {record.coachSummary}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </Card>
+
       <ExerciseVideoModal
         visible={guideModalOpen}
         exerciseName={selectedExerciseName}
@@ -390,109 +370,116 @@ export const FormLabScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 32 },
-  contextHead: { color: colors.accent, fontSize: 13, fontWeight: '800', marginBottom: 6 },
-  contextLine: { color: colors.textSecondary, fontSize: 12, lineHeight: 19 },
-  fieldLabel: { color: colors.text, fontSize: 13, fontWeight: '700', marginBottom: 8 },
-  chipRow: { gap: 8, paddingBottom: 10 },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radii.full,
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-  },
-  chipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  chipText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
-  chipTextActive: { color: colors.primary, fontWeight: '800' },
-  input: {
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    color: colors.text,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 13,
-  },
-  videoActions: { flexDirection: 'row', gap: spacing.sm },
-  refVideoBtn: {
-    marginTop: spacing.sm,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: radii.md,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    alignItems: 'center',
-  },
-  refVideoText: { color: colors.primary, fontSize: 12, fontWeight: '800' },
-  videoSelected: {
-    marginTop: spacing.sm,
+  content: { paddingBottom: 32 },
+  topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: colors.successSoft,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.surfaceBorder,
+  },
+  screenTitle: { color: colors.white, fontSize: 18, fontWeight: '700', letterSpacing: -0.4 },
+  bodyChip: { color: colors.textMuted, fontSize: 12 },
+  guideLink: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  guideLinkText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
+  chipRow: { gap: 6, paddingBottom: 10 },
+  chip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: radii.full,
+    backgroundColor: colors.surfaceElevated,
+  },
+  chipActive: {
+    backgroundColor: colors.white,
+  },
+  chipText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  chipTextActive: { color: colors.black, fontWeight: '700' },
+  input: {
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    color: colors.text,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 14,
+  },
+  notesInput: {
+    marginTop: spacing.md,
+    minHeight: 64,
+    textAlignVertical: 'top',
+  },
+  fieldLabel: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: spacing.md,
+    marginBottom: 8,
+  },
+  videoActions: { flexDirection: 'row', gap: spacing.sm },
+  mediaBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.sm,
+    paddingVertical: 11,
+  },
+  mediaBtnText: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  videoSelected: {
+    marginTop: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: radii.md,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  videoSelectedText: { color: colors.success, fontSize: 12, fontWeight: '700', flex: 1 },
-  removeText: { color: colors.danger, fontSize: 12, fontWeight: '700' },
-  hintText: { color: colors.textMuted, fontSize: 11, marginTop: 8 },
-  errorText: { color: colors.danger, fontSize: 12, marginTop: spacing.sm },
-  emptyText: { color: colors.textMuted, fontSize: 13, textAlign: 'center', paddingVertical: 12 },
-  reportTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  reportExercise: { color: colors.text, fontSize: 17, fontWeight: '800' },
-  reportMeta: { color: colors.textMuted, fontSize: 11, marginTop: 3 },
-  thumbImg: {
-    width: '100%',
-    height: 160,
-    borderRadius: radii.md,
-    marginTop: spacing.md,
-  },
-  scoreRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  scoreBox: {
-    flex: 1,
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.md,
     paddingVertical: 10,
-    alignItems: 'center',
   },
-  scoreVal: { color: colors.primary, fontSize: 22, fontWeight: '800' },
-  scoreLbl: { color: colors.textSecondary, fontSize: 11, marginTop: 2 },
+  videoSelectedText: { color: colors.success, fontSize: 13, fontWeight: '600', flex: 1 },
+  errorText: { color: colors.danger, fontSize: 12, marginTop: spacing.sm },
+  emptyText: { color: colors.textMuted, fontSize: 13, paddingVertical: 8 },
+  historyList: { gap: spacing.xl },
+  reportPost: {
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.surfaceBorder,
+    gap: 12,
+  },
+  reportTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  reportTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  reportExercise: { color: colors.white, fontSize: 16, fontWeight: '700' },
+  reportMeta: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+  thumbImg: { width: '100%', height: 200, borderRadius: radii.md },
+  scoreRow: {
+    flexDirection: 'row',
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.surfaceBorder,
+  },
+  scoreBox: { flex: 1, alignItems: 'center' },
+  scoreVal: { color: colors.white, fontSize: 20, fontWeight: '700' },
+  scoreLbl: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
   breathingBox: {
-    marginTop: spacing.md,
-    backgroundColor: colors.accentSoft,
-    borderRadius: radii.md,
-    padding: spacing.md,
-  },
-  breathingHead: { color: colors.accent, fontSize: 12, fontWeight: '800', marginBottom: 4 },
-  breathingText: { color: colors.text, fontSize: 13, lineHeight: 20 },
-  cueList: { marginTop: spacing.md, gap: 8 },
-  subTitle: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
-  cueCard: {
     backgroundColor: colors.surfaceElevated,
     borderRadius: radii.md,
     padding: spacing.md,
-    gap: 6,
+    gap: 4,
   },
-  cueHeader: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  breathingHead: { color: colors.primary, fontSize: 11, fontWeight: '700' },
+  breathingText: { color: colors.text, fontSize: 13, lineHeight: 19 },
+  cueList: { gap: 10 },
+  cueRow: { gap: 4 },
+  cueMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  cueTime: { color: colors.textMuted, fontSize: 11, fontWeight: '600' },
   cueObs: { color: colors.text, fontSize: 13, lineHeight: 19 },
-  cueFix: { color: colors.primary, fontSize: 13, fontWeight: '600', lineHeight: 19 },
-  tipsBox: { marginTop: spacing.md, gap: 4 },
-  tipItem: { color: colors.text, fontSize: 13, lineHeight: 19 },
-  summaryBox: {
-    marginTop: spacing.md,
-    backgroundColor: colors.bg,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.primary,
-  },
-  summaryText: { color: colors.text, fontSize: 13, lineHeight: 20 },
+  cueFix: { color: colors.primary, fontSize: 13, fontWeight: '500', lineHeight: 19 },
+  tipsBox: { gap: 3 },
+  subTitle: { color: colors.textMuted, fontSize: 11, fontWeight: '600', marginBottom: 2 },
+  tipItem: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
+  commentLine: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
+  commentAuthor: { color: colors.white, fontWeight: '700' },
 });

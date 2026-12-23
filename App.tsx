@@ -10,7 +10,8 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from './src/store/AppContext';
-import { colors, radii, spacing } from './src/theme/tokens';
+import { colors, spacing } from './src/theme/tokens';
+import { Icon, IconName } from './src/components/ui/Icons';
 import { AppTab, HomeScreen } from './src/screens/HomeScreen';
 import { MealsScreen } from './src/screens/MealsScreen';
 import { FormLabScreen } from './src/screens/FormLabScreen';
@@ -18,13 +19,13 @@ import { ScheduleScreen } from './src/screens/ScheduleScreen';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 
-const TABS: Array<{ id: AppTab; label: string; icon: string }> = [
-  { id: 'home', label: '홈', icon: '🏠' },
-  { id: 'meals', label: '식단', icon: '🥗' },
-  { id: 'form', label: '자세랩', icon: '🎥' },
-  { id: 'schedule', label: '일정', icon: '📅' },
-  { id: 'chat', label: '상담', icon: '💬' },
-  { id: 'settings', label: '설정', icon: '⚙️' },
+const TABS: Array<{ id: AppTab; label: string; icon: IconName }> = [
+  { id: 'home', label: '홈', icon: 'home' },
+  { id: 'meals', label: '식단', icon: 'meals' },
+  { id: 'form', label: '자세', icon: 'form' },
+  { id: 'schedule', label: '일정', icon: 'schedule' },
+  { id: 'chat', label: '대화', icon: 'chat' },
+  { id: 'settings', label: '프로필', icon: 'settings' },
 ];
 
 const AppShell: React.FC = () => {
@@ -34,8 +35,8 @@ const AppShell: React.FC = () => {
   if (!isHydrated) {
     return (
       <View style={styles.loadingScreen}>
-        <Text style={styles.loadingLogo}>💪 MuscleMemory</Text>
-        <ActivityIndicator color={colors.primary} style={{ marginTop: 12 }} />
+        <Text style={styles.loadingLogo}>MuscleMemory</Text>
+        <ActivityIndicator color={colors.textSecondary} style={{ marginTop: 14 }} />
       </View>
     );
   }
@@ -61,12 +62,19 @@ const AppShell: React.FC = () => {
                 key={tab.id}
                 onPress={() => setActiveTab(tab.id)}
                 style={styles.tabItem}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
               >
-                <Text style={[styles.tabIcon, !active && styles.tabIconInactive]}>{tab.icon}</Text>
+                <Icon
+                  name={tab.icon}
+                  size={23}
+                  color={active ? colors.white : colors.textMuted}
+                  filled={active}
+                />
                 <Text
                   style={[
                     styles.tabLabel,
-                    active && { color: colors.text },
+                    active && styles.tabLabelActive,
                   ]}
                 >
                   {tab.label}
@@ -99,7 +107,7 @@ const styles = StyleSheet.create({
   frame: {
     flex: 1,
     width: '100%',
-    maxWidth: Platform.OS === 'web' ? 540 : undefined,
+    maxWidth: Platform.OS === 'web' ? 480 : undefined,
     backgroundColor: colors.bg,
     ...(Platform.OS === 'web'
       ? {
@@ -118,33 +126,24 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.surfaceBorder,
     paddingHorizontal: spacing.xs,
-    paddingTop: 8,
-    paddingBottom: 4,
+    paddingTop: 7,
+    paddingBottom: 5,
   },
   tabItem: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
-    borderRadius: radii.md,
-    gap: 2,
-  },
-  tabItemActive: {
-    backgroundColor: colors.primarySoft,
-  },
-  tabIcon: {
-    fontSize: 20,
-  },
-  tabIconInactive: {
-    opacity: 0.35,
+    paddingVertical: 4,
+    gap: 3,
   },
   tabLabel: {
     color: colors.textMuted,
     fontSize: 10,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   tabLabelActive: {
-    color: colors.primary,
+    color: colors.white,
+    fontWeight: '600',
   },
   loadingScreen: {
     flex: 1,
@@ -153,8 +152,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   loadingLogo: {
-    color: colors.text,
-    fontSize: 24,
-    fontWeight: '800',
+    color: colors.white,
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: -0.6,
   },
 });

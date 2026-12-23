@@ -95,7 +95,6 @@ export const TrainerCharacterArt: React.FC<TrainerCharacterArtProps> = ({
             width: size,
             height: size,
             borderRadius,
-            borderColor: persona.accentColor,
           },
         ]}
       >
@@ -347,12 +346,14 @@ export const TrainerCharacterArt: React.FC<TrainerCharacterArtProps> = ({
 const styles = StyleSheet.create({
   frame: {
     overflow: 'hidden',
-    borderWidth: 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.14)',
     backgroundColor: colors.surfaceElevated,
   },
   customWrap: {
     backgroundColor: colors.surfaceElevated,
-    borderWidth: 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
