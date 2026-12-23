@@ -498,9 +498,10 @@ export async function generateWeeklyReportWithAI(params: {
   config: AIProviderConfig;
   state: MuscleMemoryState;
   persona: TrainerPersona;
+  anchorDateKey?: string;
 }): Promise<WeeklyReport> {
-  const todayKey = formatDateKey();
-  const { start, end, dates } = getCurrentWeekRange(todayKey);
+  const anchorKey = params.anchorDateKey ?? formatDateKey();
+  const { start, end, dates } = getCurrentWeekRange(anchorKey);
 
   const weekWorkouts = params.state.workoutLogs.filter(
     (l) => l.completed && dates.includes(l.date)
@@ -511,10 +512,10 @@ export async function generateWeeklyReportWithAI(params: {
   );
 
   const weekMeals = params.state.meals.filter((m) => dates.includes(m.date));
-  const mealDays = new Set(weekMeals.map((m) => m.date)).size || 1;
+  const mealDays = new Set(weekMeals.map((m) => m.date)).size;
   const totalMacros = sumMacros(weekMeals);
-  const avgCalories = Math.round(totalMacros.calories / mealDays);
-  const avgProtein = Math.round(totalMacros.protein / mealDays);
+  const avgCalories = mealDays > 0 ? Math.round(totalMacros.calories / mealDays) : 0;
+  const avgProtein = mealDays > 0 ? Math.round(totalMacros.protein / mealDays) : 0;
 
   const weekForms = params.state.formAnalyses.filter((f) => dates.includes(f.date));
   const avgFormScore =
@@ -546,10 +547,10 @@ export async function generateWeeklyReportWithAI(params: {
     };
   }
 
-  const memory = buildMuscleMemoryContext(params.state, todayKey);
+  const memory = buildMuscleMemoryContext(params.state, anchorKey);
   const res = await runAICompletion(params.config, {
     systemPrompt: `${params.persona.systemPrompt}\n\n${memory}\n\n반드시 아래 JSON으로만 응답하세요:\n{"summary":"주간 총평 2~3문장","highlights":["잘한 점/지표 1","잘한 점/지표 2"],"nextWeekAction":"다음 주 최우선 실행 과제 1문장"}`,
-    userPrompt: `이번 주(${start}~${end}) 결산 데이터: 운동 달성률 ${workoutRate}% (${weekWorkouts.length}/${params.state.schedule.weeklyTargetCount}회), 기록된 식단 일평균 ${avgCalories}kcal / 단백질 ${avgProtein}g, 영상 자세 평균 ${avgFormScore ?? '미측정'}. 주간 성적표를 작성해주세요.`,
+    userPrompt: `주간(${start}~${end}) 결산 데이터: 운동 달성률 ${workoutRate}% (${weekWorkouts.length}/${params.state.schedule.weeklyTargetCount}회), 기록된 식단 ${weekMeals.length}끼(${mealDays}일) 일평균 ${avgCalories}kcal / 단백질 ${avgProtein}g, 영상 자세 평균 ${avgFormScore ?? '미측정'}. 주간 리포트를 작성해주세요.`,
     expectJson: true,
     maxTokens: 700,
   });

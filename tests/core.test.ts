@@ -19,6 +19,7 @@ import {
   learnMealTimePatterns,
 } from '../src/utils/mealPattern';
 import type { BodyProfile, MealEntry, MuscleMemoryState } from '../src/types';
+import { computeWeeklySnapshot } from '../src/utils/weeklyReport';
 
 test('calculateMacroTargets computes sensible calorie & protein goals for cut vs bulk', () => {
   const baseProfile: BodyProfile = {
@@ -331,4 +332,46 @@ test('cleanTextForSpeech removes emoji and markdown', () => {
   assert.ok(!out.includes('*'));
   assert.ok(!out.includes('🔥') && !out.includes('💪'));
   assert.ok(out.includes('오늘은 하체!'));
+});
+
+test('computeWeeklySnapshot aggregates week-by-week workouts, nutrition, and form scores', () => {
+  const state: MuscleMemoryState = {
+    profile: { nickname: '준호', heightCm: 175, weightKg: 72, age: 30, sex: 'male', goal: 'lean_bulk', experience: 'intermediate', bodyNotes: '', injuries: '' },
+    selectedPersonaId: BUILT_IN_PERSONAS[0].id,
+    customPersonas: [],
+    schedule: createDefaultSchedule(),
+    meals: [
+      { id: 'm1', date: '2026-12-21', slot: 'lunch', title: '닭가슴살', macros: { calories: 600, protein: 50, carbs: 60, fat: 12 }, coachFeedback: '좋음', createdAt: '' },
+      { id: 'm2', date: '2026-12-22', slot: 'dinner', title: '연어', macros: { calories: 800, protein: 70, carbs: 50, fat: 22 }, coachFeedback: '좋음', createdAt: '' },
+      { id: 'm3', date: '2026-12-16', slot: 'lunch', title: '지난주 식단', macros: { calories: 900, protein: 40, carbs: 90, fat: 25 }, coachFeedback: '좋음', createdAt: '' },
+    ],
+    formAnalyses: [
+      { id: 'f1', date: '2026-12-22', exerciseName: '스쿼트', overallScore: 88, postureScore: 86, breathingScore: 90, cues: [], breathingGuide: '복압 유지', bodyTailoredTips: [], coachSummary: '좋음', analyzedWith: 'test', createdAt: '' },
+    ],
+    workoutLogs: [
+      { id: 'w1', date: '2026-12-21', muscleGroup: '밀기', exercises: [], completed: true },
+      { id: 'w2', date: '2026-12-23', muscleGroup: '당기기', exercises: [], completed: true },
+      { id: 'w3', date: '2026-12-16', muscleGroup: '하체', exercises: [], completed: true },
+    ],
+    chatMessages: [],
+    coachMemories: [],
+    weeklyReports: [],
+    hasCompletedOnboarding: true,
+  };
+
+  const cur = computeWeeklySnapshot(state, 0, '2026-12-23');
+  assert.equal(cur.titleLabel, '이번 주');
+  assert.equal(cur.workoutCompleted, 2);
+  assert.equal(cur.workoutRate, 67);
+  assert.equal(cur.avgCalories, 700);
+  assert.equal(cur.avgProtein, 60);
+  assert.equal(cur.avgFormScore, 88);
+  assert.equal(cur.days.length, 7);
+
+  const prev = computeWeeklySnapshot(state, -1, '2026-12-23');
+  assert.equal(prev.titleLabel, '지난 주');
+  assert.equal(prev.workoutCompleted, 1);
+  assert.equal(prev.avgCalories, 900);
+  assert.equal(prev.avgProtein, 40);
+  assert.equal(prev.avgFormScore, null);
 });

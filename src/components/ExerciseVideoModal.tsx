@@ -17,6 +17,7 @@ import {
   getYouTubeThumbnailUrl,
 } from '../data/exerciseVideos';
 import { Badge, Button } from './ui/Primitives';
+import { Icon } from './ui/Icons';
 
 interface ExerciseVideoModalProps {
   visible: boolean;
@@ -69,8 +70,8 @@ export const ExerciseVideoModal: React.FC<ExerciseVideoModalProps> = ({
               </View>
               {setsReps ? <Text style={styles.sub}>{setsReps}</Text> : null}
             </View>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeText}>닫기</Text>
+            <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={8}>
+              <Icon name="close" size={20} color={colors.textSecondary} />
             </Pressable>
           </View>
 
@@ -191,8 +192,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     overflow: 'hidden',
     backgroundColor: '#000',
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
   },
   nativePreview: {
     flex: 1,
@@ -208,13 +207,11 @@ const styles = StyleSheet.create({
     opacity: 0.72,
   },
   playOverlay: {
-    backgroundColor: 'rgba(11, 14, 20, 0.8)',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderRadius: radii.full,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.primary,
   },
   playIcon: { color: colors.primary, fontSize: 22, fontWeight: '900' },
   playLabel: { color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2 },

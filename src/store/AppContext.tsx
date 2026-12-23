@@ -286,10 +286,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const addWeeklyReport = useCallback((report: WeeklyReport) => {
-    setState((prev) => ({
-      ...prev,
-      weeklyReports: [report, ...prev.weeklyReports.slice(0, 11)],
-    }));
+    setState((prev) => {
+      const rest = prev.weeklyReports.filter((r) => r.weekStart !== report.weekStart);
+      return {
+        ...prev,
+        weeklyReports: [report, ...rest].slice(0, 12),
+      };
+    });
   }, []);
 
   const completeOnboarding = useCallback(() => {

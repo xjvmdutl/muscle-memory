@@ -14,6 +14,7 @@ import { DAY_LABELS_KO, createId } from '../utils/date';
 import { DAY_MUSCLE_PRESETS, DayMusclePreset } from '../utils/splits';
 import { EXERCISE_VIDEOS } from '../data/exerciseVideos';
 import { Button } from './ui/Primitives';
+import { Icon } from './ui/Icons';
 
 interface DayScheduleEditorModalProps {
   visible: boolean;
@@ -142,12 +143,11 @@ export const DayScheduleEditorModal: React.FC<DayScheduleEditorModalProps> = ({
     >
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={() => {}}>
+          <View style={styles.sheetHandle} />
           <View style={styles.header}>
-            <Text style={styles.title}>
-              📅 {DAY_LABELS_KO[day]}요일 스케줄 편집
-            </Text>
-            <Pressable onPress={onClose}>
-              <Text style={styles.closeText}>닫기</Text>
+            <Text style={styles.title}>{DAY_LABELS_KO[day]}요일 스케줄</Text>
+            <Pressable onPress={onClose} hitSlop={8}>
+              <Icon name="close" size={20} color={colors.textSecondary} />
             </Pressable>
           </View>
 
@@ -155,7 +155,7 @@ export const DayScheduleEditorModal: React.FC<DayScheduleEditorModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
-            {/* Workout vs Rest Toggle */}
+            {/* Workout vs Rest */}
             <View style={styles.modeRow}>
               <Pressable
                 onPress={() => {
@@ -172,20 +172,20 @@ export const DayScheduleEditorModal: React.FC<DayScheduleEditorModalProps> = ({
                     !isRestDay && styles.modeTextActive,
                   ]}
                 >
-                  💪 운동하는 날
+                  운동하는 날
                 </Text>
               </Pressable>
               <Pressable
                 onPress={() => setIsRestDay(true)}
-                style={[styles.modeBtn, isRestDay && styles.modeBtnRestActive]}
+                style={[styles.modeBtn, isRestDay && styles.modeBtnActive]}
               >
                 <Text
                   style={[
                     styles.modeText,
-                    isRestDay && styles.modeTextRestActive,
+                    isRestDay && styles.modeTextActive,
                   ]}
                 >
-                  🧘 휴식 / 회복일
+                  휴식일
                 </Text>
               </Pressable>
             </View>
@@ -193,16 +193,15 @@ export const DayScheduleEditorModal: React.FC<DayScheduleEditorModalProps> = ({
             {isRestDay ? (
               <View style={styles.restNotice}>
                 <Text style={styles.restNoticeTitle}>
-                  {DAY_LABELS_KO[day]}요일은 휴식일로 설정됩니다
+                  {DAY_LABELS_KO[day]}요일은 쉬는 날이에요
                 </Text>
                 <Text style={styles.restNoticeSub}>
-                  저장하면 요일별 알림에서 제외되고, 홈 화면에도 회복일로 표시됩니다.
+                  저장하면 요일별 알림에서 제외되고 회복일로 표시돼요.
                 </Text>
               </View>
             ) : (
               <>
-                {/* 1-tap Split Presets */}
-                <Text style={styles.label}>부위 프리셋 바로 적용</Text>
+                <Text style={styles.label}>부위 프리셋</Text>
                 <View style={styles.presetWrap}>
                   {DAY_MUSCLE_PRESETS.map((pr) => {
                     const active = muscleGroup === pr.muscleGroup;
@@ -228,8 +227,7 @@ export const DayScheduleEditorModal: React.FC<DayScheduleEditorModalProps> = ({
                   })}
                 </View>
 
-                {/* Custom Muscle Group Title */}
-                <Text style={styles.label}>운동 부위 이름</Text>
+                <Text style={styles.label}>운동 부위</Text>
                 <TextInput
                   value={muscleGroup}
                   onChangeText={setMuscleGroup}
@@ -238,27 +236,17 @@ export const DayScheduleEditorModal: React.FC<DayScheduleEditorModalProps> = ({
                   style={styles.input}
                 />
 
-                {/* Exercises List */}
                 <View style={styles.listHeader}>
-                  <Text style={styles.label}>
-                    종목 구성 ({exercises.length}개)
-                  </Text>
-                  <Pressable
-                    onPress={() => setShowCatalogPicker((v) => !v)}
-                  >
+                  <Text style={styles.label}>종목 ({exercises.length})</Text>
+                  <Pressable onPress={() => setShowCatalogPicker((v) => !v)} hitSlop={6}>
                     <Text style={styles.catalogToggle}>
-                      {showCatalogPicker
-                        ? '▲ 27종 목록 닫기'
-                        : '+ 27종 영상 종목에서 추가'}
+                      {showCatalogPicker ? '목록 닫기' : '+ 가이드 종목에서 추가'}
                     </Text>
                   </Pressable>
                 </View>
 
                 {showCatalogPicker ? (
                   <View style={styles.catalogBox}>
-                    <Text style={styles.catalogHint}>
-                      누르면 가이드 영상이 연동된 종목으로 바로 추가됩니다
-                    </Text>
                     <View style={styles.presetWrap}>
                       {EXERCISE_VIDEOS.map((vid) => (
                         <Pressable
@@ -266,9 +254,7 @@ export const DayScheduleEditorModal: React.FC<DayScheduleEditorModalProps> = ({
                           onPress={() => handleAddExercise(vid.name)}
                           style={styles.catalogChip}
                         >
-                          <Text style={styles.catalogChipText}>
-                            + {vid.name}
-                          </Text>
+                          <Text style={styles.catalogChipText}>+ {vid.name}</Text>
                         </Pressable>
                       ))}
                     </View>
@@ -301,15 +287,15 @@ export const DayScheduleEditorModal: React.FC<DayScheduleEditorModalProps> = ({
                     <Pressable
                       onPress={() => handleRemoveExercise(ex.id)}
                       style={styles.removeBtn}
+                      hitSlop={6}
                     >
-                      <Text style={styles.removeBtnText}>✕</Text>
+                      <Icon name="close" size={15} color={colors.textMuted} />
                     </Pressable>
                   </View>
                 ))}
 
-                {/* Direct Custom Exercise Adder */}
                 <Text style={[styles.label, { marginTop: spacing.sm }]}>
-                  직접 종목 추가
+                  직접 추가
                 </Text>
                 <View style={styles.addRow}>
                   <TextInput
@@ -332,11 +318,11 @@ export const DayScheduleEditorModal: React.FC<DayScheduleEditorModalProps> = ({
                     onChangeText={setNewReps}
                     placeholder="횟수"
                     placeholderTextColor={colors.textMuted}
-                    style={[styles.input, { width: 66, textAlign: 'center' }]}
+                    style={[styles.input, { width: 64, textAlign: 'center' }]}
                   />
                 </View>
                 <Button
-                  title="+ 종목 추가"
+                  title="종목 추가"
                   variant="secondary"
                   size="sm"
                   disabled={!newExName.trim()}
@@ -350,11 +336,13 @@ export const DayScheduleEditorModal: React.FC<DayScheduleEditorModalProps> = ({
             <Button
               title="취소"
               variant="secondary"
+              size="sm"
               onPress={onClose}
               style={{ flex: 1 }}
             />
             <Button
-              title={`${DAY_LABELS_KO[day]}요일 저장하기`}
+              title="저장"
+              size="sm"
               onPress={handleSave}
               style={{ flex: 2 }}
             />
@@ -375,8 +363,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSheet,
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
     maxHeight: '88%',
+  },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.surfaceMuted,
+    alignSelf: 'center',
+    marginBottom: spacing.md,
   },
   header: {
     flexDirection: 'row',
@@ -384,63 +382,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.md,
   },
-  title: { color: colors.text, fontSize: 17, fontWeight: '800' },
-  closeText: { color: colors.textSecondary, fontSize: 14, fontWeight: '700' },
+  title: { color: colors.white, fontSize: 16, fontWeight: '700' },
   scrollContent: { gap: spacing.sm, paddingBottom: spacing.lg },
-  modeRow: { flexDirection: 'row', gap: 8, marginBottom: spacing.sm },
+  modeRow: { flexDirection: 'row', gap: 6, marginBottom: spacing.sm },
   modeBtn: {
     flex: 1,
-    paddingVertical: 11,
-    borderRadius: radii.md,
+    paddingVertical: 10,
+    borderRadius: radii.full,
     alignItems: 'center',
     backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
   },
-  modeBtnActive: {
-    backgroundColor: colors.white,
-    borderColor: colors.white,
-  },
-  modeBtnRestActive: {
-    backgroundColor: colors.white,
-    borderColor: colors.white,
-  },
+  modeBtnActive: { backgroundColor: colors.white },
   modeText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
   modeTextActive: { color: colors.black, fontWeight: '700' },
-  modeTextRestActive: { color: colors.black, fontWeight: '700' },
   restNotice: {
     backgroundColor: colors.surfaceElevated,
     borderRadius: radii.md,
     padding: spacing.md,
     gap: 4,
   },
-  restNoticeTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  restNoticeSub: { color: colors.textSecondary, fontSize: 12, lineHeight: 18 },
-  label: { color: colors.textSecondary, fontSize: 12, fontWeight: '700', marginTop: 4 },
+  restNoticeTitle: { color: colors.white, fontSize: 14, fontWeight: '600' },
+  restNoticeSub: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
+  label: { color: colors.textSecondary, fontSize: 12, fontWeight: '600', marginTop: 4 },
   presetWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   presetChip: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: radii.full,
     backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
   },
-  presetChipActive: {
-    backgroundColor: colors.white,
-    borderColor: colors.white,
-  },
+  presetChipActive: { backgroundColor: colors.white },
   presetChipText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
   presetChipTextActive: { color: colors.black, fontWeight: '700' },
   input: {
     backgroundColor: colors.surfaceElevated,
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
     color: colors.text,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 13,
+    paddingVertical: 10,
+    fontSize: 14,
   },
   listHeader: {
     flexDirection: 'row',
@@ -448,58 +428,47 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: spacing.sm,
   },
-  catalogToggle: { color: colors.primary, fontSize: 12, fontWeight: '800' },
+  catalogToggle: { color: colors.primary, fontSize: 12, fontWeight: '600' },
   catalogBox: {
     backgroundColor: colors.bg,
     borderRadius: radii.md,
     padding: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    gap: 8,
   },
-  catalogHint: { color: colors.textMuted, fontSize: 11 },
   catalogChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: radii.full,
     backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
   },
-  catalogChipText: { color: colors.text, fontSize: 11, fontWeight: '600' },
+  catalogChipText: { color: colors.text, fontSize: 11, fontWeight: '500' },
   exItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.md,
-    padding: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.surfaceBorder,
   },
-  exName: { color: colors.text, fontSize: 13, fontWeight: '700' },
-  exMeta: { color: colors.textSecondary, fontSize: 11, marginTop: 2 },
+  exName: { color: colors.white, fontSize: 13, fontWeight: '600' },
+  exMeta: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
   stepBtns: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   stepBtn: {
     width: 26,
     height: 26,
-    borderRadius: 6,
-    backgroundColor: colors.bg,
+    borderRadius: 13,
+    backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
   },
-  stepBtnText: { color: colors.text, fontSize: 14, fontWeight: '800' },
-  stepVal: { color: colors.primary, fontSize: 12, fontWeight: '800', width: 18, textAlign: 'center' },
-  removeBtn: { paddingHorizontal: 6, paddingVertical: 4 },
-  removeBtnText: { color: colors.danger, fontSize: 14, fontWeight: '800' },
+  stepBtnText: { color: colors.white, fontSize: 14, fontWeight: '600' },
+  stepVal: { color: colors.white, fontSize: 12, fontWeight: '700', width: 18, textAlign: 'center' },
+  removeBtn: { padding: 4 },
   addRow: { flexDirection: 'row', gap: 6 },
   footer: {
     flexDirection: 'row',
     gap: 8,
     paddingTop: spacing.md,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.surfaceBorder,
   },
 });

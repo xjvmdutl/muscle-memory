@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,22 +12,21 @@ import { Button, Card, ProgressBar, SectionHeader } from '../components/ui/Primi
 import { Icon, StoryRing } from '../components/ui/Icons';
 import { MuscleGrass } from '../components/MuscleGrass';
 import { ExerciseVideoModal } from '../components/ExerciseVideoModal';
+import { WeeklyReportModal } from '../components/WeeklyReportModal';
 import { TrainerCharacterArt, TrainerMood } from '../components/TrainerCharacterArt';
 import { ExerciseVideoGuide, findExerciseVideo } from '../data/exerciseVideos';
 import {
   formatDateKey,
   formatKoreanDate,
-  getCurrentWeekRange,
   getDayOfWeek,
 } from '../utils/date';
 import { calculateMacroTargets, sumMacros } from '../utils/nutrition';
 import { buildProactiveMealRecommendation } from '../utils/mealPattern';
+import { computeWeeklySnapshot } from '../utils/weeklyReport';
 import {
   generateDailyCheerWithAI,
-  generateWeeklyReportWithAI,
   isAIConfigured,
 } from '../services/ai/client';
-import { WeeklyReport } from '../types';
 
 export type AppTab = 'home' | 'meals' | 'form' | 'schedule' | 'chat' | 'settings';
 
@@ -44,7 +42,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
     allPersonas,
     selectPersona,
     toggleWorkoutCompleted,
-    addWeeklyReport,
   } = useApp();
 
   const todayKey = formatDateKey();
@@ -55,10 +52,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
   const [cheerText, setCheerText] = useState<string>(activePersona.catchphrase);
   const [cheerError, setCheerError] = useState<string | null>(null);
   const [cheerLoading, setCheerLoading] = useState(false);
-  const [reportLoading, setReportLoading] = useState(false);
-  const [activeReport, setActiveReport] = useState<WeeklyReport | null>(
-    state.weeklyReports[0] ?? null
-  );
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [activeVideo, setActiveVideo] = useState<{
     exerciseName: string;
@@ -90,14 +83,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
     [state.meals, todayMeals, macroTargets, activePersona]
   );
 
-  const weekRange = useMemo(() => getCurrentWeekRange(todayKey), [todayKey]);
-  const weekCompletedCount = useMemo(
-    () =>
-      state.workoutLogs.filter(
-        (l) => l.completed && weekRange.dates.includes(l.date)
-      ).length,
-    [state.workoutLogs, weekRange.dates]
+  const thisWeek = useMemo(
+    () => computeWeeklySnapshot(state, 0, todayKey),
+    [state, todayKey]
   );
+  const thisWeekSavedReport = useMemo(
+    () => state.weeklyReports.find((r) => r.weekStart === thisWeek.weekStart) ?? null,
+    [state.weeklyReports, thisWeek.weekStart]
+  );
+  const weekCompletedCount = thisWeek.workoutCompleted;
 
   useEffect(() => {
     if (!todayPlan) {
@@ -130,22 +124,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
       );
     } finally {
       setCheerLoading(false);
-    }
-  };
-
-  const handleGenerateWeeklyReport = async () => {
-    setReportLoading(true);
-    try {
-      const report = await generateWeeklyReportWithAI({
-        config: aiConfig,
-        state,
-        persona: activePersona,
-      });
-      addWeeklyReport(report);
-      setActiveReport(report);
-      setReportModalOpen(true);
-    } finally {
-      setReportLoading(false);
     }
   };
 
@@ -399,7 +377,85 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
         </View>
       </Card>
 
-      {/* Feed Post 4: Latest Form Check */}
+      {/* Feed Post 4: Live Weekly Report Preview */}
+      <Card>
+        <SectionHeader
+          title="주간 리포트"
+          subtitle={`${thisWeek.titleLabel} · ${thisWeek.rangeLabel}`}
+          right={
+            <Pressable onPress={() => setReportModalOpen(true)} hitSlop={6}>
+              <Text style={styles.linkText}>전체 보기</Text>
+            </Pressable>
+          }
+        />
+
+        <View style={styles.weeklyStats}>
+          <View style={styles.weeklyStatItem}>
+            <Text style={styles.weeklyStatVal}>{thisWeek.workoutRate}%</Text>
+            <Text style={styles.weeklyStatLbl}>
+              운동 {thisWeek.workoutCompleted}/{thisWeek.workoutTarget}회
+            </Text>
+          </View>
+          <View style={styles.weeklyStatItem}>
+            <Text style={styles.weeklyStatVal}>{thisWeek.avgProtein}g</Text>
+            <Text style={styles.weeklyStatLbl}>일평균 단백질</Text>
+          </View>
+          <View style={styles.weeklyStatItem}>
+            <Text style={styles.weeklyStatVal}>
+              {thisWeek.avgFormScore !== null ? thisWeek.avgFormScore : '-'}
+            </Text>
+            <Text style={styles.weeklyStatLbl}>자세 점수</Text>
+          </View>
+        </View>
+
+        <View style={styles.weeklyDayStrip}>
+          {thisWeek.days.map((d) => (
+            <View key={d.date} style={styles.weeklyDayCol}>
+              <View
+                style={[
+                  styles.weeklyDayDot,
+                  d.workedOut && styles.weeklyDayDotActive,
+                  !d.workedOut && d.mealCount > 0 && styles.weeklyDayDotMeal,
+                ]}
+              >
+                {d.workedOut ? (
+                  <Icon name="check" size={11} color={colors.white} strokeWidth={2.5} />
+                ) : null}
+              </View>
+              <Text
+                style={[
+                  styles.weeklyDayText,
+                  d.isToday && { color: colors.white, fontWeight: '700' },
+                ]}
+              >
+                {d.dayLabel}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {thisWeekSavedReport ? (
+          <Pressable
+            onPress={() => setReportModalOpen(true)}
+            style={styles.weeklySummaryRow}
+          >
+            <Text style={styles.weeklySummaryText} numberOfLines={2}>
+              {thisWeekSavedReport.summary}
+            </Text>
+            <Icon name="chevronRight" size={16} color={colors.textMuted} />
+          </Pressable>
+        ) : (
+          <Button
+            title="이번 주 AI 리포트 보기"
+            variant="secondary"
+            size="sm"
+            onPress={() => setReportModalOpen(true)}
+            style={{ marginTop: spacing.md }}
+          />
+        )}
+      </Card>
+
+      {/* Feed Post 5: Latest Form Check */}
       <Card>
         <SectionHeader
           title="자세 분석"
@@ -431,20 +487,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
         )}
       </Card>
 
-      {/* Feed Post 5: 12-Week Activity Grid */}
+      {/* Feed Post 6: 12-Week Activity Grid */}
       <Card style={{ borderBottomWidth: 0 }}>
         <SectionHeader
           title="활동 기록"
           subtitle="최근 12주"
           right={
-            <Pressable
-              onPress={handleGenerateWeeklyReport}
-              disabled={reportLoading}
-              hitSlop={6}
-            >
-              <Text style={styles.linkText}>
-                {reportLoading ? '생성 중...' : '주간 성적표'}
-              </Text>
+            <Pressable onPress={() => setReportModalOpen(true)} hitSlop={6}>
+              <Text style={styles.linkText}>주차별 비교</Text>
             </Pressable>
           }
         />
@@ -455,69 +505,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
         />
       </Card>
 
-      {/* Weekly Report Bottom Sheet */}
-      <Modal
+      <WeeklyReportModal
         visible={reportModalOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setReportModalOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.sheetHandle} />
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {activePersona.name}의 주간 성적표
-              </Text>
-              <Pressable onPress={() => setReportModalOpen(false)} hitSlop={8}>
-                <Icon name="close" size={20} color={colors.textSecondary} />
-              </Pressable>
-            </View>
-
-            {activeReport ? (
-              <ScrollView showsVerticalScrollIndicator={false}>
-                <Text style={styles.reportRange}>
-                  {activeReport.weekStart} ~ {activeReport.weekEnd}
-                  {activeReport.isDemo ? ' · DEMO' : ''}
-                </Text>
-
-                <View style={styles.reportStats}>
-                  <View style={styles.statBox}>
-                    <Text style={styles.statValue}>{activeReport.workoutRate}%</Text>
-                    <Text style={styles.statLabel}>운동 달성</Text>
-                  </View>
-                  <View style={styles.statBox}>
-                    <Text style={styles.statValue}>{activeReport.avgProtein}g</Text>
-                    <Text style={styles.statLabel}>평균 단백질</Text>
-                  </View>
-                  <View style={styles.statBox}>
-                    <Text style={styles.statValue}>
-                      {activeReport.avgFormScore ?? '-'}
-                    </Text>
-                    <Text style={styles.statLabel}>자세 점수</Text>
-                  </View>
-                </View>
-
-                <Text style={styles.reportSummary}>{activeReport.summary}</Text>
-
-                <Text style={styles.reportSubHead}>핵심 포인트</Text>
-                {activeReport.highlights.map((h, i) => (
-                  <Text key={i} style={styles.reportBullet}>
-                    · {h}
-                  </Text>
-                ))}
-
-                <View style={styles.nextActionBox}>
-                  <Text style={styles.nextActionLabel}>다음 주 목표</Text>
-                  <Text style={styles.nextActionText}>
-                    {activeReport.nextWeekAction}
-                  </Text>
-                </View>
-              </ScrollView>
-            ) : null}
-          </View>
-        </View>
-      </Modal>
+        onClose={() => setReportModalOpen(false)}
+      />
 
       <ExerciseVideoModal
         visible={Boolean(activeVideo)}
@@ -682,71 +673,41 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
   },
   emptyFormText: { flex: 1, color: colors.textSecondary, fontSize: 13 },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
-    justifyContent: 'flex-end',
+  weeklyStats: {
+    flexDirection: 'row',
+    paddingBottom: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.surfaceBorder,
   },
-  modalCard: {
-    backgroundColor: colors.surfaceSheet,
-    borderTopLeftRadius: radii.xl,
-    borderTopRightRadius: radii.xl,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xxl,
-    maxHeight: '82%',
-  },
-  sheetHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.surfaceMuted,
-    alignSelf: 'center',
-    marginBottom: spacing.md,
-  },
-  modalHeader: {
+  weeklyStatItem: { flex: 1, alignItems: 'center' },
+  weeklyStatVal: { color: colors.white, fontSize: 19, fontWeight: '700', letterSpacing: -0.4 },
+  weeklyStatLbl: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+  weeklyDayStrip: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    paddingTop: spacing.md,
+  },
+  weeklyDayCol: { flex: 1, alignItems: 'center', gap: 5 },
+  weeklyDayDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
-    marginBottom: spacing.md,
+    justifyContent: 'center',
   },
-  modalTitle: { color: colors.white, fontSize: 16, fontWeight: '700' },
-  reportRange: { color: colors.textMuted, fontSize: 12, marginBottom: spacing.md },
-  reportStats: {
+  weeklyDayDotActive: { backgroundColor: colors.primary },
+  weeklyDayDotMeal: { borderWidth: 1.5, borderColor: colors.textSecondary },
+  weeklyDayText: { color: colors.textMuted, fontSize: 11 },
+  weeklySummaryRow: {
     flexDirection: 'row',
-    paddingVertical: spacing.md,
-    marginBottom: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.surfaceBorder,
-  },
-  statBox: { flex: 1, alignItems: 'center' },
-  statValue: { color: colors.white, fontSize: 20, fontWeight: '700' },
-  statLabel: { color: colors.textMuted, fontSize: 11, marginTop: 3 },
-  reportSummary: {
-    color: colors.text,
-    fontSize: 14,
-    lineHeight: 21,
-    marginBottom: spacing.md,
-  },
-  reportSubHead: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 6,
-  },
-  reportBullet: {
-    color: colors.text,
-    fontSize: 13,
-    lineHeight: 20,
-    marginBottom: 4,
-  },
-  nextActionBox: {
+    alignItems: 'center',
+    gap: 8,
     marginTop: spacing.md,
     backgroundColor: colors.surfaceElevated,
     borderRadius: radii.md,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 11,
   },
-  nextActionLabel: { color: colors.primary, fontSize: 11, fontWeight: '700' },
-  nextActionText: { color: colors.text, fontSize: 13, marginTop: 4, lineHeight: 20 },
+  weeklySummaryText: { flex: 1, color: colors.textSecondary, fontSize: 12, lineHeight: 18 },
 });

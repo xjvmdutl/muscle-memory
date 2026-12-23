@@ -15,12 +15,12 @@ export const MUSCLE_CATEGORIES: Array<{
   id: 'all' | MuscleCategory;
   label: string;
 }> = [
-  { id: 'all', label: '전체 (27)' },
-  { id: 'legs', label: '🦵 하체' },
-  { id: 'chest', label: '🏋️ 가슴' },
-  { id: 'back', label: '🦍 등' },
-  { id: 'shoulders', label: '🥥 어깨' },
-  { id: 'arms_core', label: '💪 팔·코어' },
+  { id: 'all', label: '전체' },
+  { id: 'legs', label: '하체' },
+  { id: 'chest', label: '가슴' },
+  { id: 'back', label: '등' },
+  { id: 'shoulders', label: '어깨' },
+  { id: 'arms_core', label: '팔·코어' },
 ];
 
 export const EXERCISE_VIDEOS: ExerciseVideoGuide[] = [
