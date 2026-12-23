@@ -9,7 +9,7 @@ import {
 import { colors, radii, spacing } from '../theme/tokens';
 import { useApp } from '../store/AppContext';
 import { Button, Card, ProgressBar, SectionHeader } from '../components/ui/Primitives';
-import { Icon, StoryRing } from '../components/ui/Icons';
+import { Icon } from '../components/ui/Icons';
 import { MuscleGrass } from '../components/MuscleGrass';
 import { ExerciseVideoModal } from '../components/ExerciseVideoModal';
 import { WeeklyReportModal } from '../components/WeeklyReportModal';
@@ -39,8 +39,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
     state,
     aiConfig,
     activePersona,
-    allPersonas,
-    selectPersona,
     toggleWorkoutCompleted,
   } = useApp();
 
@@ -177,40 +175,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
         </View>
       </View>
 
-      {/* Instagram Story Tray — Tap any Trainer to Switch */}
-      <View style={styles.storyTray}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.storyScroll}
-        >
-          {allPersonas.map((p) => {
-            const active = p.id === activePersona.id;
-            return (
-              <Pressable
-                key={p.id}
-                onPress={() => selectPersona(p.id)}
-                style={styles.storyItem}
-              >
-                <StoryRing size={56} active={active}>
-                  <TrainerCharacterArt
-                    persona={p}
-                    size={54}
-                    mood={active ? trainerMood : 'hype'}
-                  />
-                </StoryRing>
-                <Text
-                  style={[styles.storyName, active && styles.storyNameActive]}
-                  numberOfLines={1}
-                >
-                  {p.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
       {!aiConnected ? (
         <Pressable style={styles.banner} onPress={() => onNavigate('settings')}>
           <Text style={styles.bannerText}>무료 AI 키를 연결하면 실시간 코칭이 시작돼요</Text>
@@ -221,9 +185,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
       {/* Feed Post 1: Active Trainer Note */}
       <Card>
         <View style={styles.postHeader}>
-          <TrainerCharacterArt persona={activePersona} size={34} mood={trainerMood} />
+          <TrainerCharacterArt persona={activePersona} size={38} mood={trainerMood} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.postAuthor}>{activePersona.name}</Text>
+            <View style={styles.authorRow}>
+              <Text style={styles.postAuthor}>{activePersona.name}</Text>
+              {activePersona.mbti ? (
+                <Text style={styles.mbtiTag}>{activePersona.mbti}</Text>
+              ) : null}
+            </View>
             <Text style={styles.postSub} numberOfLines={1}>
               {activePersona.title}
             </Text>
@@ -550,7 +519,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.surfaceBorder,
   },
   wordmark: {
     color: colors.white,
@@ -580,28 +551,11 @@ const styles = StyleSheet.create({
   statusDot: { width: 6, height: 6, borderRadius: 3 },
   statusLabel: { color: colors.textSecondary, fontSize: 11, fontWeight: '600' },
   iconAction: { padding: 2 },
-  storyTray: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.surfaceBorder,
-    paddingVertical: spacing.md,
-  },
-  storyScroll: {
-    paddingHorizontal: spacing.lg,
-    gap: 14,
-  },
-  storyItem: {
-    alignItems: 'center',
-    width: 66,
-    gap: 5,
-  },
-  storyName: {
-    color: colors.textSecondary,
+  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  mbtiTag: {
+    color: colors.primary,
     fontSize: 11,
-    fontWeight: '500',
-  },
-  storyNameActive: {
-    color: colors.white,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   banner: {
     flexDirection: 'row',

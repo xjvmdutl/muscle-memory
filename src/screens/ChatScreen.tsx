@@ -105,7 +105,6 @@ export const ChatScreen: React.FC = () => {
     aiConfig,
     activePersona,
     allPersonas,
-    selectPersona,
     addChatMessage,
     clearChat,
     updateChatMessage,
@@ -465,6 +464,7 @@ export const ChatScreen: React.FC = () => {
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.headerName} numberOfLines={1}>
                 {activePersona.name}
+                {activePersona.mbti ? ` · ${activePersona.mbti}` : ''}
               </Text>
               <Text style={styles.headerSub} numberOfLines={1}>
                 {activePersona.title}
@@ -532,34 +532,6 @@ export const ChatScreen: React.FC = () => {
             )}
           </View>
         ) : null}
-
-        {/* Slim Trainer Story Strip */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.personaStrip}
-        >
-          {allPersonas.map((p) => {
-            const active = p.id === activePersona.id;
-            return (
-              <Pressable
-                key={p.id}
-                onPress={() => selectPersona(p.id)}
-                style={styles.personaItem}
-              >
-                <StoryRing size={36} active={active}>
-                  <PersonaAvatar persona={p} size={34} />
-                </StoryRing>
-                <Text
-                  style={[styles.personaLabel, active && styles.personaLabelActive]}
-                  numberOfLines={1}
-                >
-                  {p.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
       </View>
 
       {/* DM Messages */}
@@ -812,8 +784,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.surfaceBorder,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingVertical: 12,
   },
   headerTop: {
     flexDirection: 'row',

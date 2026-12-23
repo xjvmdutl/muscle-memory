@@ -27,8 +27,10 @@ import {
   BiologicalSex,
   ExperienceLevel,
   FitnessGoal,
+  MbtiGroup,
   TrainerPersona,
 } from '../types';
+import { MBTI_GROUPS } from '../personas/builtInPersonas';
 import { DEFAULT_MODELS } from '../services/storage/secureStorage';
 import { testAIConnection } from '../services/ai/client';
 import { calculateGoalPlan, calculateMacroTargets, GOAL_LABELS } from '../utils/nutrition';
@@ -107,12 +109,23 @@ export const SettingsScreen: React.FC = () => {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
 
+  const [mbtiFilter, setMbtiFilter] = useState<'all' | MbtiGroup>('all');
+  const [showAllTrainers, setShowAllTrainers] = useState(false);
   const [showPersonaForm, setShowPersonaForm] = useState(false);
   const [pName, setPName] = useState('');
   const [pTitle, setPTitle] = useState('');
+  const [pMbti, setPMbti] = useState('');
   const [pEmoji, setPEmoji] = useState('🏋️');
   const [pCatchphrase, setPCatchphrase] = useState('');
   const [pPrompt, setPPrompt] = useState('');
+
+  const filteredPersonas = useMemo(
+    () =>
+      mbtiFilter === 'all'
+        ? allPersonas
+        : allPersonas.filter((p) => p.mbtiGroup === mbtiFilter || p.isCustom),
+    [allPersonas, mbtiFilter]
+  );
 
   const [backupText, setBackupText] = useState('');
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
@@ -221,6 +234,7 @@ export const SettingsScreen: React.FC = () => {
       id: createId('persona'),
       name: pName.trim(),
       title: pTitle.trim() || '커스텀 트레이너',
+      mbti: pMbti.trim().toUpperCase().slice(0, 4) || undefined,
       emoji: pEmoji.trim() || '🏋️',
       accentColor: colors.primary,
       tagline: pCatchphrase.trim() || '나만의 맞춤형 트레이너',
@@ -238,6 +252,7 @@ export const SettingsScreen: React.FC = () => {
     upsertCustomPersona(persona);
     setPName('');
     setPTitle('');
+    setPMbti('');
     setPEmoji('🏋️');
     setPCatchphrase('');
     setPPrompt('');
@@ -580,10 +595,15 @@ export const SettingsScreen: React.FC = () => {
         ) : null}
       </Card>
 
-      {/* 2. Trainer Personas */}
+      {/* 2. MBTI Trainer Picker */}
       <Card>
         <SectionHeader
-          title="트레이너 캐릭터"
+          title="담당 트레이너 (MBTI)"
+          subtitle={
+            activePersona.mbti
+              ? `현재 담당: ${activePersona.name} (${activePersona.mbti})`
+              : `현재 담당: ${activePersona.name}`
+          }
           right={
             <Pressable onPress={() => setShowPersonaForm((v) => !v)} hitSlop={6}>
               <Text style={styles.linkText}>
@@ -597,11 +617,13 @@ export const SettingsScreen: React.FC = () => {
           <View style={styles.customPersonaBox}>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TextInput
-                value={pEmoji}
-                onChangeText={setPEmoji}
-                placeholder="이모지"
+                value={pMbti}
+                onChangeText={setPMbti}
+                placeholder="MBTI"
                 placeholderTextColor={colors.textMuted}
-                style={[styles.input, { width: 58, textAlign: 'center' }]}
+                autoCapitalize="characters"
+                maxLength={4}
+                style={[styles.input, { width: 72, textAlign: 'center' }]}
               />
               <TextInput
                 value={pName}
@@ -641,38 +663,97 @@ export const SettingsScreen: React.FC = () => {
           </View>
         ) : null}
 
-        <View>
-          {allPersonas.map((p, idx) => {
-            const selected = p.id === activePersona.id;
-            return (
-              <Pressable
-                key={p.id}
-                onPress={() => handleSelectPersona(p.id)}
-                style={[
-                  styles.personaRow,
-                  idx > 0 && styles.personaRowBorder,
-                ]}
-              >
-                <StoryRing size={40} active={selected}>
-                  <PersonaAvatar persona={p} size={38} />
-                </StoryRing>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.personaRowName}>{p.name}</Text>
-                  <Text style={styles.personaRowDesc} numberOfLines={1}>
-                    {p.title} · {p.tagline}
-                  </Text>
-                </View>
-                {p.isCustom ? (
-                  <Pressable onPress={() => deleteCustomPersona(p.id)} hitSlop={8}>
-                    <Icon name="trash" size={16} color={colors.danger} />
+        {/* Current Active Trainer Summary */}
+        <Pressable
+          onPress={() => setShowAllTrainers((v) => !v)}
+          style={styles.activeTrainerBox}
+        >
+          <StoryRing size={44} active>
+            <PersonaAvatar persona={activePersona} size={42} />
+          </StoryRing>
+          <View style={{ flex: 1 }}>
+            <View style={styles.personaTitleRow}>
+              <Text style={styles.personaRowName}>{activePersona.name}</Text>
+              {activePersona.mbti ? (
+                <Text style={styles.mbtiPill}>{activePersona.mbti}</Text>
+              ) : null}
+            </View>
+            <Text style={styles.personaRowDesc} numberOfLines={1}>
+              {activePersona.title} · {activePersona.tagline}
+            </Text>
+          </View>
+          <Text style={styles.changeTrainerText}>
+            {showAllTrainers ? '닫기' : '변경'}
+          </Text>
+        </Pressable>
+
+        {showAllTrainers ? (
+          <View style={styles.trainerPickerBody}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.mbtiTabs}
+            >
+              {MBTI_GROUPS.map((g) => {
+                const active = mbtiFilter === g.id;
+                return (
+                  <Pressable
+                    key={g.id}
+                    onPress={() => setMbtiFilter(g.id)}
+                    style={[styles.mbtiTab, active && styles.mbtiTabActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.mbtiTabText,
+                        active && styles.mbtiTabTextActive,
+                      ]}
+                    >
+                      {g.label}
+                    </Text>
                   </Pressable>
-                ) : selected ? (
-                  <Icon name="check" size={18} color={colors.primary} strokeWidth={2.4} />
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
+                );
+              })}
+            </ScrollView>
+
+            <View>
+              {filteredPersonas.map((p, idx) => {
+                const selected = p.id === activePersona.id;
+                return (
+                  <Pressable
+                    key={p.id}
+                    onPress={() => handleSelectPersona(p.id)}
+                    style={[
+                      styles.personaRow,
+                      idx > 0 && styles.personaRowBorder,
+                    ]}
+                  >
+                    <StoryRing size={38} active={selected}>
+                      <PersonaAvatar persona={p} size={36} />
+                    </StoryRing>
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.personaTitleRow}>
+                        <Text style={styles.personaRowName}>{p.name}</Text>
+                        {p.mbti ? (
+                          <Text style={styles.mbtiPill}>{p.mbti}</Text>
+                        ) : null}
+                      </View>
+                      <Text style={styles.personaRowDesc} numberOfLines={1}>
+                        {p.title} · {p.tagline}
+                      </Text>
+                    </View>
+                    {p.isCustom ? (
+                      <Pressable onPress={() => deleteCustomPersona(p.id)} hitSlop={8}>
+                        <Icon name="trash" size={16} color={colors.danger} />
+                      </Pressable>
+                    ) : selected ? (
+                      <Icon name="check" size={18} color={colors.primary} strokeWidth={2.4} />
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
       </Card>
 
       {/* 3. Body Profile */}
@@ -1192,6 +1273,36 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.surfaceBorder,
   },
+  activeTrainerBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    padding: spacing.md,
+  },
+  personaTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  mbtiPill: {
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  changeTrainerText: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  trainerPickerBody: { marginTop: spacing.md },
+  mbtiTabs: { gap: 6, paddingBottom: spacing.sm },
+  mbtiTab: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+    backgroundColor: colors.surfaceElevated,
+  },
+  mbtiTabActive: { backgroundColor: colors.white },
+  mbtiTabText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  mbtiTabTextActive: { color: colors.black, fontWeight: '700' },
   personaRowName: { color: colors.white, fontSize: 14, fontWeight: '600' },
   personaRowDesc: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   tripleRow: { flexDirection: 'row', gap: 8, marginTop: spacing.md },

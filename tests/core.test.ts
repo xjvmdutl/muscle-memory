@@ -121,7 +121,9 @@ test('buildMuscleMemoryContext injects injuries, body notes, and schedule', () =
 });
 
 test('built-in personas include extreme gym coach + templates + 12-week grass grid', () => {
-  assert.ok(BUILT_IN_PERSONAS.length >= 5);
+  assert.ok(BUILT_IN_PERSONAS.length === 16);
+  const uniqueMbti = new Set(BUILT_IN_PERSONAS.map((p) => p.mbti).filter(Boolean));
+  assert.equal(uniqueMbti.size, 16);
   const kim = getPersonaById('iron_kim');
   assert.equal(kim.name, '김관장');
   const msg = formatPersonaTemplate(kim.morningCheerTemplates[0], '하체');

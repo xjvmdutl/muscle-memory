@@ -59,10 +59,14 @@ export interface WeightLog {
   createdAt: string;
 }
 
+export type MbtiGroup = 'NT' | 'NF' | 'SJ' | 'SP';
+
 export interface TrainerPersona {
   id: string;
   name: string;
   title: string;
+  mbti?: string;
+  mbtiGroup?: MbtiGroup;
   emoji: string;
   accentColor: string;
   tagline: string;

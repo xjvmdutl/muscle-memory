@@ -87,6 +87,8 @@ export const TrainerCharacterArt: React.FC<TrainerCharacterArtProps> = ({
   const borderRadius = rounded ? size / 2 : 18;
 
   if (persona.isCustom || !['iron_kim', 'gentle_dajeong', 'dr_form', 'sergeant_kang', 'buddy_jinho'].includes(persona.id)) {
+    const label = persona.mbti || persona.emoji;
+    const isMbti = Boolean(persona.mbti);
     return (
       <View
         style={[
@@ -95,10 +97,22 @@ export const TrainerCharacterArt: React.FC<TrainerCharacterArtProps> = ({
             width: size,
             height: size,
             borderRadius,
+            backgroundColor: isMbti ? '#141417' : colors.surfaceElevated,
+            borderColor: persona.accentColor,
+            borderWidth: isMbti ? 1.4 : StyleSheet.hairlineWidth,
           },
         ]}
       >
-        <Text style={{ fontSize: size * 0.48 }}>{persona.emoji}</Text>
+        <Text
+          style={{
+            fontSize: isMbti ? Math.max(10, Math.round(size * 0.25)) : size * 0.48,
+            fontWeight: '800',
+            color: isMbti ? persona.accentColor : colors.text,
+            letterSpacing: isMbti ? -0.3 : 0,
+          }}
+        >
+          {label}
+        </Text>
       </View>
     );
   }
