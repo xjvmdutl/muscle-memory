@@ -324,7 +324,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           evalResult.recommendedExtraSessions > 0 &&
           prev.schedule.weeklyTargetCount < 6
         ) {
-          const nextCount = Math.min(6, prev.schedule.weeklyTargetCount + 1);
+          const nextCount = Math.min(
+            6,
+            prev.schedule.weeklyTargetCount + evalResult.recommendedExtraSessions
+          );
           const nextDays = getSuggestedDays(nextCount);
           nextSchedule = {
             ...prev.schedule,
@@ -341,6 +344,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           profile: {
             ...prev.profile,
             weightKg: evalResult.newWeightKg,
+            coachingIntensity: evalResult.intensity,
             adaptiveCalorieOffset: evalResult.nextAdaptiveOffset,
             weeklyPushNote: evalResult.pushNote,
             weeklyExtraSessions: evalResult.recommendedExtraSessions,

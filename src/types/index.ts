@@ -15,6 +15,7 @@ export interface AIProviderConfig {
 export type FitnessGoal = 'bulk' | 'lean_bulk' | 'cut' | 'maintain';
 export type ExperienceLevel = 'beginner' | 'intermediate' | 'advanced';
 export type BiologicalSex = 'male' | 'female' | 'unspecified';
+export type CoachingIntensity = 'gentle' | 'standard' | 'hardcore';
 
 export interface BodyProfile {
   nickname: string;
@@ -38,6 +39,8 @@ export interface BodyProfile {
   planStartWeightKg?: number;
   /** Auto-adjusted daily calorie offset from weekly check-ins (-400 ~ +400) */
   adaptiveCalorieOffset?: number;
+  /** PT coaching difficulty / accountability intensity */
+  coachingIntensity?: CoachingIntensity;
   /** Active weekly PT push note from last check-in (e.g. catch-up mode) */
   weeklyPushNote?: string;
   /** Extra catch-up sessions prescribed for this week (0 or 1) */

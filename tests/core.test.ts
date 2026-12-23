@@ -452,4 +452,24 @@ test('calculateGoalPlan and evaluateWeeklyCheckIn push harder when slacking and 
   });
   assert.equal(onTrackEval.verdict, 'on_track');
   assert.equal(onTrackEval.recommendedCalorieDelta, 0);
+
+  // Case 4: Coaching intensity switches penalty/catch-up strength (gentle vs hardcore)
+  const gentleEval = evaluateWeeklyCheckIn({
+    state: slackingState,
+    newWeightKg: 76.1,
+    todayKey: '2026-12-23',
+    intensityOverride: 'gentle',
+  });
+  assert.equal(gentleEval.recommendedCalorieDelta, 0);
+  assert.equal(gentleEval.recommendedExtraSessions, 0);
+
+  const hardcoreEval = evaluateWeeklyCheckIn({
+    state: slackingState,
+    newWeightKg: 76.1,
+    todayKey: '2026-12-23',
+    intensityOverride: 'hardcore',
+  });
+  assert.equal(hardcoreEval.verdict, 'push_harder');
+  assert.equal(hardcoreEval.recommendedCalorieDelta, -250);
+  assert.equal(hardcoreEval.recommendedExtraSessions, 2);
 });

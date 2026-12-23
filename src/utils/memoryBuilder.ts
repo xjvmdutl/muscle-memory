@@ -1,6 +1,7 @@
 import { MuscleMemoryState } from '../types';
 import { DAY_LABELS_KO, formatDateKey, getCurrentWeekRange, getDayOfWeek } from './date';
 import { calculateGoalPlan, calculateMacroTargets, GOAL_LABELS, sumMacros } from './nutrition';
+import { COACHING_INTENSITIES } from './weeklyPlan';
 import { buildCoachMemoryLines } from './coachChat';
 
 /**
@@ -32,11 +33,12 @@ export function buildMuscleMemoryContext(
 
   const plan = calculateGoalPlan(profile, todayKey);
   const recentWeights = (state.weightLogs ?? []).slice(0, 4);
+  const intensityCfg = COACHING_INTENSITIES[profile.coachingIntensity ?? 'standard'];
 
   const lines: string[] = [
     '=== [MuscleMemory 사용자 컨텍스트] ===',
     `닉네임: ${profile.nickname || '회원님'} | 신장/체중/나이: ${profile.heightCm}cm / ${profile.weightKg}kg / ${profile.age}세`,
-    `목표: ${GOAL_LABELS[profile.goal]} | 운동 경력: ${profile.experience}`,
+    `목표: ${GOAL_LABELS[profile.goal]} | 운동 경력: ${profile.experience} | PT 난이도: ${intensityCfg.label} (${intensityCfg.aiDirective})`,
   ];
 
   if (plan) {

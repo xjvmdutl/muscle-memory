@@ -14,7 +14,12 @@ import { Button, PersonaAvatar, ProgressBar, Toggle } from './ui/Primitives';
 import { Icon } from './ui/Icons';
 import { computeWeeklySnapshot, getWeekAnchorDate } from '../utils/weeklyReport';
 import { calculateGoalPlan } from '../utils/nutrition';
-import { evaluateWeeklyCheckIn } from '../utils/weeklyPlan';
+import {
+  COACHING_INTENSITIES,
+  evaluateWeeklyCheckIn,
+  ORDERED_INTENSITIES,
+} from '../utils/weeklyPlan';
+import { CoachingIntensity } from '../types';
 import { generateWeeklyReportWithAI } from '../services/ai/client';
 import { formatDateKey } from '../utils/date';
 
@@ -40,11 +45,15 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
     state,
     aiConfig,
     activePersona,
+    updateProfile,
     addWeeklyReport,
     applyWeeklyCheckIn,
   } = useApp();
   const [weekOffset, setWeekOffset] = useState(initialWeekOffset);
   const [weightInput, setWeightInput] = useState(String(state.profile.weightKg));
+  const [intensity, setIntensity] = useState<CoachingIntensity>(
+    state.profile.coachingIntensity ?? 'standard'
+  );
   const [addExtraDay, setAddExtraDay] = useState(true);
   const [appliedBanner, setAppliedBanner] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -53,9 +62,10 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
   useEffect(() => {
     if (visible) {
       setWeightInput(String(state.profile.weightKg));
+      setIntensity(state.profile.coachingIntensity ?? 'standard');
       setAppliedBanner(null);
     }
-  }, [visible, state.profile.weightKg]);
+  }, [visible, state.profile.weightKg, state.profile.coachingIntensity]);
 
   const todayKey = formatDateKey();
   const snapshot = useMemo(
@@ -78,8 +88,9 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
       newWeightKg: parsedWeight,
       weekOffset,
       todayKey,
+      intensityOverride: intensity,
     });
-  }, [state, parsedWeight, validWeight, weekOffset, todayKey]);
+  }, [state, parsedWeight, validWeight, weekOffset, todayKey, intensity]);
 
   const savedReport = useMemo(
     () => state.weeklyReports.find((r) => r.weekStart === snapshot.weekStart) ?? null,
@@ -318,6 +329,36 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
                 ) : null}
               </View>
 
+              <View style={styles.intensityRow}>
+                {ORDERED_INTENSITIES.map((id) => {
+                  const cfg = COACHING_INTENSITIES[id];
+                  const active = intensity === id;
+                  return (
+                    <Pressable
+                      key={id}
+                      onPress={() => {
+                        setIntensity(id);
+                        updateProfile({ coachingIntensity: id });
+                        setAppliedBanner(null);
+                      }}
+                      style={[
+                        styles.intensityBtn,
+                        active && styles.intensityBtnActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.intensityBtnText,
+                          active && styles.intensityBtnTextActive,
+                        ]}
+                      >
+                        {cfg.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
               <View style={styles.weightInputRow}>
                 <Text style={styles.weightPrompt}>현재 체중 (kg)</Text>
                 <TextInput
@@ -370,7 +411,13 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
                   state.schedule.weeklyTargetCount < 6 ? (
                     <View style={styles.extraRow}>
                       <Text style={styles.extraText}>
-                        보충 운동 +1회 (주 {state.schedule.weeklyTargetCount + 1}회)로 올리기
+                        보충 운동 +{checkInPreview.recommendedExtraSessions}회 (주{' '}
+                        {Math.min(
+                          6,
+                          state.schedule.weeklyTargetCount +
+                            checkInPreview.recommendedExtraSessions
+                        )}
+                        회)로 올리기
                       </Text>
                       <Toggle value={addExtraDay} onValueChange={setAddExtraDay} />
                     </View>
@@ -596,6 +643,17 @@ const styles = StyleSheet.create({
   },
   checkInTitle: { color: colors.white, fontSize: 14, fontWeight: '700' },
   adherenceTag: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  intensityRow: { flexDirection: 'row', gap: 6 },
+  intensityBtn: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: radii.full,
+    alignItems: 'center',
+    backgroundColor: colors.bg,
+  },
+  intensityBtnActive: { backgroundColor: colors.white },
+  intensityBtnText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  intensityBtnTextActive: { color: colors.black, fontWeight: '700' },
   weightInputRow: {
     flexDirection: 'row',
     alignItems: 'center',

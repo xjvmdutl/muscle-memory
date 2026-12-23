@@ -32,6 +32,7 @@ import {
 import { DEFAULT_MODELS } from '../services/storage/secureStorage';
 import { testAIConnection } from '../services/ai/client';
 import { calculateGoalPlan, calculateMacroTargets, GOAL_LABELS } from '../utils/nutrition';
+import { COACHING_INTENSITIES, ORDERED_INTENSITIES } from '../utils/weeklyPlan';
 import { createId, formatDateKey } from '../utils/date';
 import { syncWorkoutReminders } from '../services/notifications/reminderService';
 
@@ -881,6 +882,30 @@ export const SettingsScreen: React.FC = () => {
           </View>
         ) : null}
 
+        <Text style={[styles.label, { marginTop: spacing.md }]}>PT 난이도</Text>
+        <View style={styles.optionRow}>
+          {ORDERED_INTENSITIES.map((id) => {
+            const cfg = COACHING_INTENSITIES[id];
+            const active = (state.profile.coachingIntensity ?? 'standard') === id;
+            return (
+              <Pressable
+                key={id}
+                onPress={() => updateProfile({ coachingIntensity: id })}
+                style={[styles.optionBtn, active && styles.optionBtnActive]}
+              >
+                <Text
+                  style={[styles.optionText, active && styles.optionTextActive]}
+                >
+                  {cfg.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.intensityDesc}>
+          {COACHING_INTENSITIES[state.profile.coachingIntensity ?? 'standard'].desc}
+        </Text>
+
         <Text style={[styles.label, { marginTop: spacing.md }]}>운동 경력</Text>
         <View style={styles.optionRow}>
           {(
@@ -1205,6 +1230,7 @@ const styles = StyleSheet.create({
   planSummarySub: { color: colors.textSecondary, fontSize: 12 },
   planWarnText: { color: colors.warning, fontSize: 11, marginTop: 2 },
   planPushText: { color: colors.primary, fontSize: 12, fontWeight: '600', marginTop: 2 },
+  intensityDesc: { color: colors.textMuted, fontSize: 12, marginTop: 6 },
   optionBtnActive: { backgroundColor: colors.white },
   optionText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
   optionTextActive: { color: colors.black, fontWeight: '700' },

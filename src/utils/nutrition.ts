@@ -70,11 +70,18 @@ export function calculateGoalPlan(
   const remainingKg = Number((targetWeight - currentWeight).toFixed(1));
   const rawWeeklyKg = Number((remainingKg / weeksLeft).toFixed(2));
 
-  // Clamp healthy weekly rate: max -1.0kg/wk loss, max +0.5kg/wk gain
+  // Clamp healthy weekly rate according to coaching intensity
+  const maxLoss =
+    profile.coachingIntensity === 'gentle'
+      ? -0.5
+      : profile.coachingIntensity === 'hardcore'
+        ? -1.0
+        : -0.8;
+  const maxGain = profile.coachingIntensity === 'hardcore' ? 0.55 : 0.45;
   const plannedWeeklyKg = Number(
-    Math.max(-1.0, Math.min(0.5, rawWeeklyKg)).toFixed(2)
+    Math.max(maxLoss, Math.min(maxGain, rawWeeklyKg)).toFixed(2)
   );
-  const isAggressive = rawWeeklyKg < -1.0 || rawWeeklyKg > 0.55;
+  const isAggressive = rawWeeklyKg < maxLoss || rawWeeklyKg > maxGain + 0.05;
 
   const rawDailyDelta = Math.round((plannedWeeklyKg * KCAL_PER_KG) / 7);
   const dailyCalorieDelta = Math.max(-750, Math.min(450, rawDailyDelta));
