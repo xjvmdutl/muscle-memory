@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
@@ -28,9 +29,62 @@ const TABS: Array<{ id: AppTab; label: string; icon: IconName }> = [
   { id: 'settings', label: '프로필', icon: 'settings' },
 ];
 
+/**
+ * Tracks iOS/Android PWA visualViewport so opening the mobile keyboard shrinks
+ * document.body cleanly above the keyboard instead of pushing headers under the status bar.
+ */
+function useMobileKeyboardLayout() {
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      const showSub = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+      const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+      return () => {
+        showSub.remove();
+        hideSub.remove();
+      };
+    }
+
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    let baselineHeight = Math.max(window.innerHeight, vv.height);
+
+    const sync = () => {
+      if (vv.height > baselineHeight) baselineHeight = vv.height;
+      const kbOpen = baselineHeight - vv.height > 120;
+      setKeyboardOpen(kbOpen);
+
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.classList.toggle('mm-kb-open', kbOpen);
+        document.body.style.height = kbOpen ? `${Math.round(vv.height)}px` : '';
+      }
+      if (kbOpen && (window.scrollY > 0 || vv.offsetTop > 0)) {
+        window.scrollTo(0, 0);
+      }
+    };
+
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+    sync();
+
+    return () => {
+      vv.removeEventListener('resize', sync);
+      vv.removeEventListener('scroll', sync);
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.classList.remove('mm-kb-open');
+        document.body.style.height = '';
+      }
+    };
+  }, []);
+
+  return { keyboardOpen };
+}
+
 const AppShell: React.FC = () => {
   const { isHydrated } = useApp();
   const [activeTab, setActiveTab] = useState<AppTab>('home');
+  const { keyboardOpen } = useMobileKeyboardLayout();
 
   if (!isHydrated) {
     return (
@@ -42,7 +96,10 @@ const AppShell: React.FC = () => {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <SafeAreaView
+      style={styles.safeArea}
+      edges={keyboardOpen ? ['top'] : ['top', 'bottom']}
+    >
       <StatusBar style="light" />
       <View style={styles.frame}>
         <View style={styles.screenArea}>
@@ -54,35 +111,37 @@ const AppShell: React.FC = () => {
           {activeTab === 'settings' && <SettingsScreen />}
         </View>
 
-        <View style={styles.tabBar}>
-          {TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <Pressable
-                key={tab.id}
-                onPress={() => setActiveTab(tab.id)}
-                style={styles.tabItem}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-              >
-                <Icon
-                  name={tab.icon}
-                  size={23}
-                  color={active ? colors.white : colors.textMuted}
-                  filled={active}
-                />
-                <Text
-                  style={[
-                    styles.tabLabel,
-                    active && styles.tabLabelActive,
-                  ]}
+        {!keyboardOpen ? (
+          <View style={styles.tabBar}>
+            {TABS.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <Pressable
+                  key={tab.id}
+                  onPress={() => setActiveTab(tab.id)}
+                  style={styles.tabItem}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
                 >
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                  <Icon
+                    name={tab.icon}
+                    size={23}
+                    color={active ? colors.white : colors.textMuted}
+                    filled={active}
+                  />
+                  <Text
+                    style={[
+                      styles.tabLabel,
+                      active && styles.tabLabelActive,
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
       </View>
     </SafeAreaView>
   );

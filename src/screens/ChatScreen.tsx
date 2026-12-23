@@ -366,6 +366,7 @@ export const ChatScreen: React.FC = () => {
   const lastMessage = state.chatMessages[state.chatMessages.length - 1];
 
   const [input, setInput] = useState('');
+  const [inputHeight, setInputHeight] = useState(34);
   const [sending, setSending] = useState(false);
   const [streamText, setStreamText] = useState<string | null>(null);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -383,6 +384,7 @@ export const ChatScreen: React.FC = () => {
     if (autoSpeak) unlockWebSpeech();
     setVoiceNotice(null);
     setInput('');
+    setInputHeight(34);
     setPendingImage(null);
     const userMsg: ChatMessage = {
       id: createId('msg'),
@@ -761,9 +763,21 @@ export const ChatScreen: React.FC = () => {
               listening ? '듣고 있어요...' : '메시지 보내기...'
             }
             placeholderTextColor={listening ? colors.primary : colors.textMuted}
-            style={styles.input}
+            style={[
+              styles.input,
+              { height: Math.min(96, Math.max(34, inputHeight)) },
+              Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null,
+            ]}
             multiline
+            numberOfLines={1}
             maxLength={600}
+            onContentSizeChange={(e) => {
+              const h = Math.round(e.nativeEvent.contentSize.height);
+              setInputHeight(Math.min(96, Math.max(34, h)));
+            }}
+            onFocus={() => {
+              setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 220);
+            }}
             onSubmitEditing={() => handleSend()}
           />
 
@@ -968,9 +982,12 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     color: colors.white,
-    fontSize: 14,
+    fontSize: Platform.OS === 'web' ? 16 : 15,
+    lineHeight: 20,
     maxHeight: 96,
-    paddingVertical: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 2,
+    textAlignVertical: 'center',
   },
   sendPill: {
     paddingHorizontal: 10,

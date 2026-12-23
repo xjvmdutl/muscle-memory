@@ -156,11 +156,29 @@ const pwaHeadTags = `
     html, body, #root {
       background-color: #000000 !important;
       color: #F5F5F5;
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
     }
     body {
       padding-top: env(safe-area-inset-top);
       padding-bottom: env(safe-area-inset-bottom);
       box-sizing: border-box;
+    }
+    body.mm-kb-open {
+      padding-bottom: 0 !important;
+    }
+    input, textarea {
+      outline: none !important;
+      box-shadow: none !important;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    input:focus, textarea:focus {
+      outline: none !important;
+      box-shadow: none !important;
     }
   </style>
   <link rel="manifest" href="./manifest.json" />
