@@ -20,7 +20,7 @@ import {
   formatKoreanDate,
   getDayOfWeek,
 } from '../utils/date';
-import { calculateMacroTargets, sumMacros } from '../utils/nutrition';
+import { calculateGoalPlan, calculateMacroTargets, sumMacros } from '../utils/nutrition';
 import { buildProactiveMealRecommendation } from '../utils/mealPattern';
 import { computeWeeklySnapshot } from '../utils/weeklyReport';
 import {
@@ -65,6 +65,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
   const macroTargets = useMemo(
     () => calculateMacroTargets(state.profile, state.schedule.weeklyTargetCount),
     [state.profile, state.schedule.weeklyTargetCount]
+  );
+  const goalPlan = useMemo(
+    () => calculateGoalPlan(state.profile, todayKey),
+    [state.profile, todayKey]
   );
 
   const todayMeals = useMemo(
@@ -381,13 +385,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
       <Card>
         <SectionHeader
           title="주간 리포트"
-          subtitle={`${thisWeek.titleLabel} · ${thisWeek.rangeLabel}`}
+          subtitle={
+            goalPlan
+              ? `${thisWeek.titleLabel} · 목표 ${goalPlan.targetWeightKg}kg (D-${goalPlan.daysLeft})`
+              : `${thisWeek.titleLabel} · ${thisWeek.rangeLabel}`
+          }
           right={
             <Pressable onPress={() => setReportModalOpen(true)} hitSlop={6}>
-              <Text style={styles.linkText}>전체 보기</Text>
+              <Text style={styles.linkText}>체크인</Text>
             </Pressable>
           }
         />
+
+        {state.profile.weeklyPushNote ? (
+          <Pressable
+            onPress={() => setReportModalOpen(true)}
+            style={styles.pushNoticeRow}
+          >
+            <Text style={styles.pushNoticeText} numberOfLines={2}>
+              {state.profile.weeklyPushNote}
+            </Text>
+          </Pressable>
+        ) : null}
 
         <View style={styles.weeklyStats}>
           <View style={styles.weeklyStatItem}>
@@ -446,7 +465,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
           </Pressable>
         ) : (
           <Button
-            title="이번 주 AI 리포트 보기"
+            title="체중 체크 & 주간 리포트"
             variant="secondary"
             size="sm"
             onPress={() => setReportModalOpen(true)}
@@ -710,4 +729,12 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   weeklySummaryText: { flex: 1, color: colors.textSecondary, fontSize: 12, lineHeight: 18 },
+  pushNoticeRow: {
+    backgroundColor: colors.dangerSoft,
+    borderRadius: radii.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: spacing.md,
+  },
+  pushNoticeText: { color: colors.danger, fontSize: 12, fontWeight: '600', lineHeight: 17 },
 });

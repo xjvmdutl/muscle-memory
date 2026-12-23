@@ -31,8 +31,8 @@ import {
 } from '../types';
 import { DEFAULT_MODELS } from '../services/storage/secureStorage';
 import { testAIConnection } from '../services/ai/client';
-import { calculateMacroTargets, GOAL_LABELS } from '../utils/nutrition';
-import { createId } from '../utils/date';
+import { calculateGoalPlan, calculateMacroTargets, GOAL_LABELS } from '../utils/nutrition';
+import { createId, formatDateKey } from '../utils/date';
 import { syncWorkoutReminders } from '../services/notifications/reminderService';
 
 const PROVIDERS: Array<{ id: AIProviderId; label: string; badge: string }> = [
@@ -120,6 +120,28 @@ export const SettingsScreen: React.FC = () => {
     () => calculateMacroTargets(state.profile, state.schedule.weeklyTargetCount),
     [state.profile, state.schedule.weeklyTargetCount]
   );
+
+  const goalPlan = useMemo(
+    () => calculateGoalPlan(state.profile),
+    [state.profile]
+  );
+
+  const handleSetPlanWeeks = (weeks: number) => {
+    const today = formatDateKey();
+    const fallbackTarget =
+      state.profile.targetWeightKg ??
+      (state.profile.goal === 'cut'
+        ? Math.max(40, Math.round(state.profile.weightKg - 4))
+        : state.profile.goal === 'maintain'
+          ? state.profile.weightKg
+          : Math.round(state.profile.weightKg + 3));
+    updateProfile({
+      planWeeks: weeks,
+      targetWeightKg: fallbackTarget,
+      planStartDate: state.profile.planStartDate || today,
+      planStartWeightKg: state.profile.planStartWeightKg || state.profile.weightKg,
+    });
+  };
 
   const handleSelectProvider = async (provider: AIProviderId) => {
     setCustomModelMode(false);
@@ -744,6 +766,121 @@ export const SettingsScreen: React.FC = () => {
           })}
         </View>
 
+        <View style={styles.planHeaderRow}>
+          <Text style={[styles.label, { marginTop: spacing.md, marginBottom: 0 }]}>
+            목표 체중 & 기간 플랜
+          </Text>
+          {goalPlan ? (
+            <Pressable
+              onPress={() =>
+                updateProfile({
+                  targetWeightKg: undefined,
+                  planWeeks: undefined,
+                  planStartDate: undefined,
+                  planStartWeightKg: undefined,
+                  adaptiveCalorieOffset: 0,
+                  weeklyPushNote: undefined,
+                  weeklyExtraSessions: 0,
+                })
+              }
+              hitSlop={6}
+            >
+              <Text style={styles.resetPlanText}>초기화</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View style={styles.planInputsRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.subLabel}>목표 체중 (kg)</Text>
+            <TextInput
+              value={
+                state.profile.targetWeightKg
+                  ? String(state.profile.targetWeightKg)
+                  : ''
+              }
+              onChangeText={(v) => {
+                const n = Number(v);
+                updateProfile({
+                  targetWeightKg: n > 0 ? n : undefined,
+                  planWeeks: state.profile.planWeeks || (n > 0 ? 12 : undefined),
+                  planStartDate: state.profile.planStartDate || formatDateKey(),
+                  planStartWeightKg:
+                    state.profile.planStartWeightKg || state.profile.weightKg,
+                });
+              }}
+              keyboardType="numeric"
+              placeholder={
+                state.profile.goal === 'cut'
+                  ? `예: ${Math.max(40, state.profile.weightKg - 5)}`
+                  : `예: ${state.profile.weightKg + 3}`
+              }
+              placeholderTextColor={colors.textMuted}
+              style={styles.input}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.subLabel}>기간 (주)</Text>
+            <TextInput
+              value={
+                state.profile.planWeeks ? String(state.profile.planWeeks) : ''
+              }
+              onChangeText={(v) => {
+                const n = Number(v);
+                if (n > 0) handleSetPlanWeeks(Math.min(52, Math.round(n)));
+                else updateProfile({ planWeeks: undefined });
+              }}
+              keyboardType="numeric"
+              placeholder="예: 12"
+              placeholderTextColor={colors.textMuted}
+              style={styles.input}
+            />
+          </View>
+        </View>
+
+        <View style={[styles.optionRow, { marginTop: 8 }]}>
+          {[4, 8, 12, 16].map((wk) => {
+            const active = state.profile.planWeeks === wk;
+            return (
+              <Pressable
+                key={wk}
+                onPress={() => handleSetPlanWeeks(wk)}
+                style={[styles.optionBtn, active && styles.optionBtnActive]}
+              >
+                <Text
+                  style={[styles.optionText, active && styles.optionTextActive]}
+                >
+                  {wk}주
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {goalPlan ? (
+          <View style={styles.planSummaryBox}>
+            <Text style={styles.planSummaryMain}>
+              {goalPlan.currentWeightKg}kg → {goalPlan.targetWeightKg}kg · D-
+              {goalPlan.daysLeft} ({goalPlan.targetDate}까지)
+            </Text>
+            <Text style={styles.planSummarySub}>
+              주당 {goalPlan.plannedWeeklyKg > 0 ? '+' : ''}
+              {goalPlan.plannedWeeklyKg}kg 페이스 · 하루 {macroTargets.calories}kcal / 단백질{' '}
+              {macroTargets.protein}g
+            </Text>
+            {goalPlan.isAggressive ? (
+              <Text style={styles.planWarnText}>
+                설정한 기간이 짧아 안전 상한선(주당 최대 1kg 감량)으로 자동 조절했어요.
+              </Text>
+            ) : null}
+            {state.profile.weeklyPushNote ? (
+              <Text style={styles.planPushText}>
+                PT 보정 적용 중: {state.profile.weeklyPushNote}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
         <Text style={[styles.label, { marginTop: spacing.md }]}>운동 경력</Text>
         <View style={styles.optionRow}>
           {(
@@ -1048,6 +1185,26 @@ const styles = StyleSheet.create({
     borderRadius: radii.full,
     backgroundColor: colors.surfaceElevated,
   },
+  planHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  resetPlanText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
+  planInputsRow: { flexDirection: 'row', gap: 8 },
+  subLabel: { color: colors.textMuted, fontSize: 11, marginBottom: 4 },
+  planSummaryBox: {
+    marginTop: 10,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    gap: 4,
+  },
+  planSummaryMain: { color: colors.white, fontSize: 13, fontWeight: '700' },
+  planSummarySub: { color: colors.textSecondary, fontSize: 12 },
+  planWarnText: { color: colors.warning, fontSize: 11, marginTop: 2 },
+  planPushText: { color: colors.primary, fontSize: 12, fontWeight: '600', marginTop: 2 },
   optionBtnActive: { backgroundColor: colors.white },
   optionText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
   optionTextActive: { color: colors.black, fontWeight: '700' },

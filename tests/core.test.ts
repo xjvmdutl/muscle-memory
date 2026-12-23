@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateMacroTargets, remainingMacros, sumMacros } from '../src/utils/nutrition';
+import { calculateGoalPlan, calculateMacroTargets, remainingMacros, sumMacros } from '../src/utils/nutrition';
 import {
   buildPlansFromPreset,
   COMMON_EXERCISES,
@@ -20,6 +20,7 @@ import {
 } from '../src/utils/mealPattern';
 import type { BodyProfile, MealEntry, MuscleMemoryState } from '../src/types';
 import { computeWeeklySnapshot } from '../src/utils/weeklyReport';
+import { evaluateWeeklyCheckIn } from '../src/utils/weeklyPlan';
 
 test('calculateMacroTargets computes sensible calorie & protein goals for cut vs bulk', () => {
   const baseProfile: BodyProfile = {
@@ -374,4 +375,81 @@ test('computeWeeklySnapshot aggregates week-by-week workouts, nutrition, and for
   assert.equal(prev.avgCalories, 900);
   assert.equal(prev.avgProtein, 40);
   assert.equal(prev.avgFormScore, null);
+});
+
+test('calculateGoalPlan and evaluateWeeklyCheckIn push harder when slacking and adjust calories by pace', () => {
+  const baseProfile: BodyProfile = {
+    nickname: '준호',
+    heightCm: 175,
+    weightKg: 76,
+    age: 30,
+    sex: 'male',
+    goal: 'cut',
+    experience: 'intermediate',
+    bodyNotes: '',
+    injuries: '',
+    targetWeightKg: 70,
+    planWeeks: 12,
+    planStartDate: '2026-12-23',
+    planStartWeightKg: 76,
+  };
+
+  const plan = calculateGoalPlan(baseProfile, '2026-12-23');
+  assert.ok(plan);
+  if (!plan) throw new Error('expected plan');
+  assert.equal(plan.plannedWeeklyKg, -0.5);
+  assert.equal(plan.daysLeft, 84);
+  assert.ok(plan.dailyCalorieDelta < -450 && plan.dailyCalorieDelta > -650);
+
+  // Case 1: Slacked off last week (0/3 workouts, 0% adherence) -> real PT pushes harder!
+  const slackingState: MuscleMemoryState = {
+    profile: baseProfile,
+    selectedPersonaId: BUILT_IN_PERSONAS[0].id,
+    customPersonas: [],
+    schedule: createDefaultSchedule(),
+    meals: [],
+    formAnalyses: [],
+    workoutLogs: [],
+    chatMessages: [],
+    coachMemories: [],
+    weeklyReports: [],
+    weightLogs: [],
+    hasCompletedOnboarding: true,
+  };
+  const pushEval = evaluateWeeklyCheckIn({
+    state: slackingState,
+    newWeightKg: 76.1,
+    todayKey: '2026-12-23',
+  });
+  assert.equal(pushEval.verdict, 'push_harder');
+  assert.equal(pushEval.recommendedCalorieDelta, -150);
+  assert.equal(pushEval.recommendedExtraSessions, 1);
+  assert.ok(pushEval.nextTargets.calories < pushEval.currentTargets.calories);
+
+  // Case 2: High adherence (3/3 workouts) but weight stalled -> tighten -100 kcal
+  const stalledState: MuscleMemoryState = {
+    ...slackingState,
+    workoutLogs: [
+      { id: 'w1', date: '2026-12-21', muscleGroup: '밀기', exercises: [], completed: true },
+      { id: 'w2', date: '2026-12-22', muscleGroup: '당기기', exercises: [], completed: true },
+      { id: 'w3', date: '2026-12-23', muscleGroup: '하체', exercises: [], completed: true },
+    ],
+  };
+  const stallEval = evaluateWeeklyCheckIn({
+    state: stalledState,
+    newWeightKg: 76.0,
+    todayKey: '2026-12-23',
+  });
+  assert.equal(stallEval.verdict, 'adjust_down');
+  assert.equal(stallEval.recommendedCalorieDelta, -100);
+  assert.equal(stallEval.recommendedExtraSessions, 0);
+
+  // Case 3: High adherence and on-track loss (-0.5kg) -> maintain
+  const onTrackEval = evaluateWeeklyCheckIn({
+    state: stalledState,
+    newWeightKg: 75.5,
+    todayKey: '2026-12-23',
+  });
+  assert.equal(onTrackEval.verdict, 'on_track');
+  assert.equal(onTrackEval.recommendedCalorieDelta, 0);
 });

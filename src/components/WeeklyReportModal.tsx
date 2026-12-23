@@ -1,17 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { colors, radii, spacing } from '../theme/tokens';
 import { useApp } from '../store/AppContext';
-import { Button, PersonaAvatar, ProgressBar } from './ui/Primitives';
+import { Button, PersonaAvatar, ProgressBar, Toggle } from './ui/Primitives';
 import { Icon } from './ui/Icons';
 import { computeWeeklySnapshot, getWeekAnchorDate } from '../utils/weeklyReport';
+import { calculateGoalPlan } from '../utils/nutrition';
+import { evaluateWeeklyCheckIn } from '../utils/weeklyPlan';
 import { generateWeeklyReportWithAI } from '../services/ai/client';
 import { formatDateKey } from '../utils/date';
 
@@ -24,19 +27,35 @@ interface WeeklyReportModalProps {
 const MAX_BACK_WEEKS = -11;
 
 /**
- * Instagram Insights-inspired weekly report bottom sheet.
- * Lets users browse week-by-week (이번 주 / 지난 주 / N주 전), view live daily activity bars,
- * and generate or revisit AI trainer weekly coaching reports.
+ * Instagram Insights-inspired weekly report bottom sheet with real-PT weekly check-in:
+ * checks weight change & plan adherence each week and automatically tightens or adjusts
+ * next week's calorie & workout targets.
  */
 export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
   visible,
   initialWeekOffset = 0,
   onClose,
 }) => {
-  const { state, aiConfig, activePersona, addWeeklyReport } = useApp();
+  const {
+    state,
+    aiConfig,
+    activePersona,
+    addWeeklyReport,
+    applyWeeklyCheckIn,
+  } = useApp();
   const [weekOffset, setWeekOffset] = useState(initialWeekOffset);
+  const [weightInput, setWeightInput] = useState(String(state.profile.weightKg));
+  const [addExtraDay, setAddExtraDay] = useState(true);
+  const [appliedBanner, setAppliedBanner] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (visible) {
+      setWeightInput(String(state.profile.weightKg));
+      setAppliedBanner(null);
+    }
+  }, [visible, state.profile.weightKg]);
 
   const todayKey = formatDateKey();
   const snapshot = useMemo(
@@ -44,10 +63,40 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
     [state, weekOffset, todayKey]
   );
 
+  const goalPlan = useMemo(
+    () => calculateGoalPlan(state.profile, todayKey),
+    [state.profile, todayKey]
+  );
+
+  const parsedWeight = Number(weightInput);
+  const validWeight = Number.isFinite(parsedWeight) && parsedWeight >= 35 && parsedWeight <= 220;
+
+  const checkInPreview = useMemo(() => {
+    if (!validWeight) return null;
+    return evaluateWeeklyCheckIn({
+      state,
+      newWeightKg: parsedWeight,
+      weekOffset,
+      todayKey,
+    });
+  }, [state, parsedWeight, validWeight, weekOffset, todayKey]);
+
   const savedReport = useMemo(
     () => state.weeklyReports.find((r) => r.weekStart === snapshot.weekStart) ?? null,
     [state.weeklyReports, snapshot.weekStart]
   );
+
+  const handleApplyCheckIn = () => {
+    if (!checkInPreview) return;
+    applyWeeklyCheckIn(checkInPreview, addExtraDay);
+    const deltaText =
+      checkInPreview.recommendedCalorieDelta === 0
+        ? '칼로리 유지'
+        : `${checkInPreview.recommendedCalorieDelta > 0 ? '+' : ''}${checkInPreview.recommendedCalorieDelta}kcal 보정`;
+    setAppliedBanner(
+      `${checkInPreview.newWeightKg}kg 기록 완료 · 하루 ${checkInPreview.nextTargets.calories}kcal (${deltaText}) 적용됨`
+    );
+  };
 
   const handleGenerate = async () => {
     setLoading(true);
@@ -69,6 +118,8 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
       setLoading(false);
     }
   };
+
+  const recentWeights = (state.weightLogs ?? []).slice(0, 6);
 
   return (
     <Modal
@@ -92,7 +143,10 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
           {/* Week Switcher */}
           <View style={styles.weekBar}>
             <Pressable
-              onPress={() => setWeekOffset((w) => Math.max(MAX_BACK_WEEKS, w - 1))}
+              onPress={() => {
+                setWeekOffset((w) => Math.max(MAX_BACK_WEEKS, w - 1));
+                setAppliedBanner(null);
+              }}
               disabled={weekOffset <= MAX_BACK_WEEKS}
               style={[styles.weekNavBtn, weekOffset <= MAX_BACK_WEEKS && { opacity: 0.3 }]}
               hitSlop={8}
@@ -104,7 +158,10 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
               <Text style={styles.weekRange}>{snapshot.rangeLabel}</Text>
             </View>
             <Pressable
-              onPress={() => setWeekOffset((w) => Math.min(0, w + 1))}
+              onPress={() => {
+                setWeekOffset((w) => Math.min(0, w + 1));
+                setAppliedBanner(null);
+              }}
               disabled={weekOffset >= 0}
               style={[styles.weekNavBtn, weekOffset >= 0 && { opacity: 0.3 }]}
               hitSlop={8}
@@ -117,6 +174,26 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollBody}
           >
+            {/* Active Goal Plan Strip */}
+            {goalPlan ? (
+              <View style={styles.planStrip}>
+                <View style={styles.planStripTop}>
+                  <Text style={styles.planStripTitle}>
+                    목표 {goalPlan.targetWeightKg}kg · D-{goalPlan.daysLeft}
+                  </Text>
+                  <Text style={styles.planStripPace}>
+                    주당 {goalPlan.plannedWeeklyKg > 0 ? '+' : ''}
+                    {goalPlan.plannedWeeklyKg}kg
+                  </Text>
+                </View>
+                <ProgressBar
+                  value={goalPlan.progressPct}
+                  max={100}
+                  color={colors.primary}
+                />
+              </View>
+            ) : null}
+
             {/* 3-Column Insights Stats */}
             <View style={styles.statsRow}>
               <View style={styles.statCol}>
@@ -223,6 +300,112 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
               </View>
             </View>
 
+            {/* Real-PT Weekly Check-In & Auto Target Adjustment */}
+            <View style={styles.checkInCard}>
+              <View style={styles.checkInHead}>
+                <Text style={styles.checkInTitle}>주간 체중 체크 & 목표 자동 조정</Text>
+                {checkInPreview ? (
+                  <Text
+                    style={[
+                      styles.adherenceTag,
+                      checkInPreview.verdict === 'push_harder' && {
+                        color: colors.danger,
+                      },
+                    ]}
+                  >
+                    준수율 {checkInPreview.adherenceRate}%
+                  </Text>
+                ) : null}
+              </View>
+
+              <View style={styles.weightInputRow}>
+                <Text style={styles.weightPrompt}>현재 체중 (kg)</Text>
+                <TextInput
+                  value={weightInput}
+                  onChangeText={(v) => {
+                    setWeightInput(v);
+                    setAppliedBanner(null);
+                  }}
+                  keyboardType="decimal-pad"
+                  placeholder="72.0"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.weightInput}
+                />
+              </View>
+
+              {checkInPreview ? (
+                <View style={styles.previewBox}>
+                  <View style={styles.previewDeltaRow}>
+                    <Text style={styles.previewMeta}>
+                      체중 변화{' '}
+                      <Text style={styles.previewStrong}>
+                        {checkInPreview.weightChangeKg > 0 ? '+' : ''}
+                        {checkInPreview.weightChangeKg}kg
+                      </Text>
+                    </Text>
+                    <Text style={styles.previewMeta}>
+                      다음 목표{' '}
+                      <Text
+                        style={[
+                          styles.previewStrong,
+                          checkInPreview.recommendedCalorieDelta < 0 && {
+                            color: colors.danger,
+                          },
+                          checkInPreview.recommendedCalorieDelta > 0 && {
+                            color: colors.primary,
+                          },
+                        ]}
+                      >
+                        {checkInPreview.nextTargets.calories}kcal
+                        {checkInPreview.recommendedCalorieDelta !== 0
+                          ? ` (${checkInPreview.recommendedCalorieDelta > 0 ? '+' : ''}${checkInPreview.recommendedCalorieDelta})`
+                          : ''}
+                      </Text>
+                    </Text>
+                  </View>
+
+                  <Text style={styles.previewReason}>{checkInPreview.reason}</Text>
+
+                  {checkInPreview.recommendedExtraSessions > 0 &&
+                  state.schedule.weeklyTargetCount < 6 ? (
+                    <View style={styles.extraRow}>
+                      <Text style={styles.extraText}>
+                        보충 운동 +1회 (주 {state.schedule.weeklyTargetCount + 1}회)로 올리기
+                      </Text>
+                      <Toggle value={addExtraDay} onValueChange={setAddExtraDay} />
+                    </View>
+                  ) : null}
+
+                  <Button
+                    title="체중 기록 & 목표에 바로 적용"
+                    size="sm"
+                    onPress={handleApplyCheckIn}
+                  />
+                </View>
+              ) : null}
+
+              {appliedBanner ? (
+                <Text style={styles.appliedText}>{appliedBanner}</Text>
+              ) : null}
+
+              {recentWeights.length > 0 ? (
+                <View style={styles.weightHistory}>
+                  {recentWeights.map((w) => (
+                    <View key={w.id} style={styles.weightHistRow}>
+                      <Text style={styles.weightHistDate}>{w.date.slice(5)}</Text>
+                      <Text style={styles.weightHistVal}>{w.weightKg}kg</Text>
+                      <Text style={styles.weightHistNote} numberOfLines={1}>
+                        준수율 {w.adherenceRate ?? '-'}%
+                        {w.calorieDeltaApplied
+                          ? ` · ${w.calorieDeltaApplied > 0 ? '+' : ''}${w.calorieDeltaApplied}kcal`
+                          : ''}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+
             {/* AI Trainer Weekly Coaching */}
             <View style={styles.aiSection}>
               <View style={styles.aiHeader}>
@@ -264,6 +447,7 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
                   <Button
                     title="AI 주간 리포트 생성"
                     size="sm"
+                    variant="secondary"
                     loading={loading}
                     onPress={handleGenerate}
                   />
@@ -332,7 +516,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xl,
-    maxHeight: '88%',
+    maxHeight: '90%',
   },
   handle: {
     width: 36,
@@ -366,6 +550,10 @@ const styles = StyleSheet.create({
   weekTitle: { color: colors.white, fontSize: 15, fontWeight: '700' },
   weekRange: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
   scrollBody: { paddingTop: spacing.md, gap: spacing.lg, paddingBottom: 16 },
+  planStrip: { gap: 6 },
+  planStripTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  planStripTitle: { color: colors.white, fontSize: 13, fontWeight: '700' },
+  planStripPace: { color: colors.primary, fontSize: 12, fontWeight: '600' },
   statsRow: {
     flexDirection: 'row',
     paddingBottom: spacing.md,
@@ -395,6 +583,69 @@ const styles = StyleSheet.create({
   barFill: { width: 12, borderRadius: 6 },
   workoutDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.primary },
   barDay: { color: colors.textMuted, fontSize: 11 },
+  checkInCard: {
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    gap: 10,
+  },
+  checkInHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  checkInTitle: { color: colors.white, fontSize: 14, fontWeight: '700' },
+  adherenceTag: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  weightInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  weightPrompt: { color: colors.textSecondary, fontSize: 13 },
+  weightInput: {
+    width: 96,
+    backgroundColor: colors.bg,
+    borderRadius: radii.sm,
+    color: colors.white,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  previewBox: {
+    gap: 10,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.surfaceBorder,
+  },
+  previewDeltaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  previewMeta: { color: colors.textMuted, fontSize: 12 },
+  previewStrong: { color: colors.white, fontWeight: '700' },
+  previewReason: { color: colors.text, fontSize: 13, lineHeight: 19 },
+  extraRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  extraText: { color: colors.textSecondary, fontSize: 12, flex: 1 },
+  appliedText: { color: colors.success, fontSize: 12, fontWeight: '600' },
+  weightHistory: {
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.surfaceBorder,
+    gap: 6,
+  },
+  weightHistRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  weightHistDate: { color: colors.textMuted, fontSize: 11, width: 38 },
+  weightHistVal: { color: colors.white, fontSize: 12, fontWeight: '700', width: 48 },
+  weightHistNote: { color: colors.textSecondary, fontSize: 11, flex: 1 },
   aiSection: { gap: 10 },
   aiHeader: {
     flexDirection: 'row',

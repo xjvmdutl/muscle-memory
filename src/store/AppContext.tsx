@@ -17,6 +17,7 @@ import {
   PlannedExercise,
   TrainerPersona,
   WeeklyReport,
+  WeightLog,
   WorkoutLog,
   WorkoutSchedule,
 } from '../types';
@@ -33,7 +34,9 @@ import {
   loadAIConfig,
   saveAIConfig,
 } from '../services/storage/secureStorage';
-import { formatDateKey } from '../utils/date';
+import { createId, formatDateKey } from '../utils/date';
+import { buildPlansFromPreset, getSuggestedDays } from '../utils/splits';
+import { WeeklyCheckInEvaluation } from '../utils/weeklyPlan';
 
 interface AppContextValue {
   isHydrated: boolean;
@@ -60,6 +63,7 @@ interface AppContextValue {
   addCoachMemory: (memory: CoachMemory) => void;
   deleteCoachMemory: (id: string) => void;
   addWeeklyReport: (report: WeeklyReport) => void;
+  applyWeeklyCheckIn: (evalResult: WeeklyCheckInEvaluation, addExtraDay?: boolean) => void;
   completeOnboarding: () => void;
   exportBackup: () => string;
   importBackup: (jsonText: string) => void;
@@ -295,6 +299,59 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, []);
 
+  const applyWeeklyCheckIn = useCallback(
+    (evalResult: WeeklyCheckInEvaluation, addExtraDay: boolean = false) => {
+      const todayKey = formatDateKey();
+      setState((prev) => {
+        const nextLog: WeightLog = {
+          id: createId('wt'),
+          date: todayKey,
+          weightKg: evalResult.newWeightKg,
+          weekStart: evalResult.weekStart,
+          adherenceRate: evalResult.adherenceRate,
+          calorieDeltaApplied: evalResult.recommendedCalorieDelta,
+          note: evalResult.pushNote,
+          createdAt: new Date().toISOString(),
+        };
+        const priorLogs = (prev.weightLogs ?? []).filter(
+          (w) => w.weekStart !== evalResult.weekStart
+        );
+        const weightLogs = [nextLog, ...priorLogs].slice(0, 24);
+
+        let nextSchedule = prev.schedule;
+        if (
+          addExtraDay &&
+          evalResult.recommendedExtraSessions > 0 &&
+          prev.schedule.weeklyTargetCount < 6
+        ) {
+          const nextCount = Math.min(6, prev.schedule.weeklyTargetCount + 1);
+          const nextDays = getSuggestedDays(nextCount);
+          nextSchedule = {
+            ...prev.schedule,
+            weeklyTargetCount: nextCount,
+            activeDays: nextDays,
+            plansByDay: buildPlansFromPreset(prev.schedule.preset, nextDays),
+          };
+        }
+
+        return {
+          ...prev,
+          schedule: nextSchedule,
+          weightLogs,
+          profile: {
+            ...prev.profile,
+            weightKg: evalResult.newWeightKg,
+            adaptiveCalorieOffset: evalResult.nextAdaptiveOffset,
+            weeklyPushNote: evalResult.pushNote,
+            weeklyExtraSessions: evalResult.recommendedExtraSessions,
+            lastCheckInDate: todayKey,
+          },
+        };
+      });
+    },
+    []
+  );
+
   const completeOnboarding = useCallback(() => {
     setState((prev) => ({ ...prev, hasCompletedOnboarding: true }));
   }, []);
@@ -346,6 +403,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addCoachMemory,
       deleteCoachMemory,
       addWeeklyReport,
+      applyWeeklyCheckIn,
       completeOnboarding,
       exportBackup,
       importBackup,
@@ -376,6 +434,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addCoachMemory,
       deleteCoachMemory,
       addWeeklyReport,
+      applyWeeklyCheckIn,
       completeOnboarding,
       exportBackup,
       importBackup,

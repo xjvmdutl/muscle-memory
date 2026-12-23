@@ -26,6 +26,7 @@ export function createInitialState(): MuscleMemoryState {
     chatMessages: [],
     coachMemories: [],
     weeklyReports: [],
+    weightLogs: [],
     hasCompletedOnboarding: false,
   };
 }

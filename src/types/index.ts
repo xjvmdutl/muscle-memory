@@ -31,6 +31,29 @@ export interface BodyProfile {
   /** Optional user override for daily macro targets */
   customCalorieTarget?: number;
   customProteinTarget?: number;
+  /** Optional goal plan: target weight & duration */
+  targetWeightKg?: number;
+  planWeeks?: number;
+  planStartDate?: string; // YYYY-MM-DD
+  planStartWeightKg?: number;
+  /** Auto-adjusted daily calorie offset from weekly check-ins (-400 ~ +400) */
+  adaptiveCalorieOffset?: number;
+  /** Active weekly PT push note from last check-in (e.g. catch-up mode) */
+  weeklyPushNote?: string;
+  /** Extra catch-up sessions prescribed for this week (0 or 1) */
+  weeklyExtraSessions?: number;
+  lastCheckInDate?: string; // YYYY-MM-DD
+}
+
+export interface WeightLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  weightKg: number;
+  weekStart: string; // YYYY-MM-DD
+  adherenceRate?: number; // 0-100
+  calorieDeltaApplied?: number;
+  note?: string;
+  createdAt: string;
 }
 
 export interface TrainerPersona {
@@ -203,5 +226,6 @@ export interface MuscleMemoryState {
   /** Facts the trainer learned in chat and keeps remembering */
   coachMemories: CoachMemory[];
   weeklyReports: WeeklyReport[];
+  weightLogs?: WeightLog[];
   hasCompletedOnboarding: boolean;
 }
