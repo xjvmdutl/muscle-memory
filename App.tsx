@@ -126,7 +126,7 @@ const AppShell: React.FC = () => {
                   <Icon
                     name={tab.icon}
                     size={23}
-                    color={active ? colors.white : colors.textMuted}
+                    color={active ? colors.primary : colors.textMuted}
                     filled={active}
                   />
                   <Text
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: colors.bg,
+    backgroundColor: colors.surfaceSheet,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.surfaceBorder,
     paddingHorizontal: spacing.xs,
@@ -197,11 +197,11 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     color: colors.textMuted,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '500',
   },
   tabLabelActive: {
-    color: colors.white,
+    color: colors.primary,
     fontWeight: '600',
   },
   loadingScreen: {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -36,7 +36,10 @@ const MAX_BACK_WEEKS = -11;
  * checks weight change & plan adherence each week and automatically tightens or adjusts
  * next week's calorie & workout targets.
  */
-export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
+export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = (props) =>
+  props.visible ? <WeeklyReportModalContent key={props.initialWeekOffset} {...props} /> : null;
+
+const WeeklyReportModalContent: React.FC<WeeklyReportModalProps> = ({
   visible,
   initialWeekOffset = 0,
   onClose,
@@ -58,14 +61,6 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
   const [appliedBanner, setAppliedBanner] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (visible) {
-      setWeightInput(String(state.profile.weightKg));
-      setIntensity(state.profile.coachingIntensity ?? 'standard');
-      setAppliedBanner(null);
-    }
-  }, [visible, state.profile.weightKg, state.profile.coachingIntensity]);
 
   const todayKey = formatDateKey();
   const snapshot = useMemo(

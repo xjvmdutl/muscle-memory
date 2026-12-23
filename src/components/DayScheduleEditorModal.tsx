@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -24,37 +24,23 @@ interface DayScheduleEditorModalProps {
   onClose: () => void;
 }
 
-export const DayScheduleEditorModal: React.FC<DayScheduleEditorModalProps> = ({
+export const DayScheduleEditorModal: React.FC<DayScheduleEditorModalProps> = (props) =>
+  props.visible ? <DayScheduleEditorModalContent key={props.day} {...props} /> : null;
+
+const DayScheduleEditorModalContent: React.FC<DayScheduleEditorModalProps> = ({
   visible,
   day,
   initialPlan,
   onSave,
   onClose,
 }) => {
-  const [isRestDay, setIsRestDay] = useState(false);
-  const [muscleGroup, setMuscleGroup] = useState('');
-  const [exercises, setExercises] = useState<PlannedExercise[]>([]);
+  const [isRestDay, setIsRestDay] = useState(!initialPlan);
+  const [muscleGroup, setMuscleGroup] = useState(initialPlan?.muscleGroup ?? '');
+  const [exercises, setExercises] = useState<PlannedExercise[]>(() => initialPlan?.exercises.map((ex) => ({ ...ex })) ?? []);
   const [newExName, setNewExName] = useState('');
   const [newSets, setNewSets] = useState('4');
   const [newReps, setNewReps] = useState('10회');
   const [showCatalogPicker, setShowCatalogPicker] = useState(false);
-
-  useEffect(() => {
-    if (!visible || day === null) return;
-    if (!initialPlan) {
-      setIsRestDay(true);
-      setMuscleGroup('');
-      setExercises([]);
-    } else {
-      setIsRestDay(false);
-      setMuscleGroup(initialPlan.muscleGroup);
-      setExercises(initialPlan.exercises.map((ex) => ({ ...ex })));
-    }
-    setNewExName('');
-    setNewSets('4');
-    setNewReps('10회');
-    setShowCatalogPicker(false);
-  }, [visible, day, initialPlan]);
 
   if (day === null) return null;
 

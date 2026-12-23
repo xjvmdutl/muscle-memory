@@ -173,15 +173,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   buttonMd: {
+    minHeight: 46,
     paddingVertical: 11,
     paddingHorizontal: 16,
   },
   buttonSm: {
+    minHeight: 40,
     paddingVertical: 8,
     paddingHorizontal: 12,
   },
   btnPrimary: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryDark,
   },
   btnSecondary: {
     backgroundColor: colors.surfaceMuted,
@@ -242,7 +244,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toggleTrackOn: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryDark,
   },
   toggleThumb: {
     width: 22,

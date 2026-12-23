@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -47,7 +48,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
   const todayPlan = state.schedule.plansByDay[todayDow];
   const todayLog = state.workoutLogs.find((l) => l.date === todayKey);
 
-  const [cheerText, setCheerText] = useState<string>(activePersona.catchphrase);
+  const [customCheer, setCustomCheer] = useState<string | null>(null);
+  const cheerText = customCheer ?? (todayPlan
+    ? (activePersona.morningCheerTemplates[0] ?? activePersona.catchphrase)
+        .replace(/\{muscle\}/g, todayPlan.muscleGroup)
+    : activePersona.restDayCheerTemplate ?? '오늘은 휴식일이에요. 충분히 쉬어주세요.');
   const [cheerError, setCheerError] = useState<string | null>(null);
   const [cheerLoading, setCheerLoading] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -95,19 +100,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
   );
   const weekCompletedCount = thisWeek.workoutCompleted;
 
-  useEffect(() => {
-    if (!todayPlan) {
-      setCheerText(
-        activePersona.restDayCheerTemplate ??
-          '오늘은 계획된 휴식일입니다. 충분한 단백질과 수면으로 회복을 챙겨주세요.'
-      );
-      return;
-    }
-    const template =
-      activePersona.morningCheerTemplates[0] ?? activePersona.catchphrase;
-    setCheerText(template.replace(/\{muscle\}/g, todayPlan.muscleGroup));
-  }, [activePersona, todayPlan]);
-
   const handleRefreshCheer = async () => {
     setCheerLoading(true);
     setCheerError(null);
@@ -117,7 +109,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
         state,
         persona: activePersona,
       });
-      setCheerText(res.text);
+      setCustomCheer(res.text);
     } catch (err) {
       setCheerError(
         err instanceof Error
@@ -143,103 +135,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* Instagram-style Top App Bar */}
       <View style={styles.topBar}>
-        <View>
-          <Text style={styles.wordmark}>MuscleMemory</Text>
-          <Text style={styles.dateText}>{formatKoreanDate(todayKey)}</Text>
-        </View>
-        <View style={styles.topActions}>
-          <Pressable
-            style={styles.statusBtn}
-            onPress={() => onNavigate('settings')}
-            hitSlop={6}
-          >
-            <View
-              style={[
-                styles.statusDot,
-                { backgroundColor: aiConnected ? colors.success : colors.warning },
-              ]}
-            />
-            <Text style={styles.statusLabel}>
-              {aiConnected ? aiConfig.provider.toUpperCase() : '체험'}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => onNavigate('chat')}
-            hitSlop={8}
-            style={styles.iconAction}
-          >
-            <Icon name="send" size={21} color={colors.white} />
-          </Pressable>
-        </View>
+        <Text style={styles.wordmark}>MuscleMemory</Text>
+        <Pressable
+          style={styles.statusBtn}
+          onPress={() => onNavigate('settings')}
+          accessibilityRole="button"
+          hitSlop={6}
+        >
+          <View style={[styles.statusDot, { backgroundColor: aiConnected ? colors.success : colors.warning }]} />
+          <Text style={styles.statusLabel}>
+            {aiConnected ? aiConfig.provider.toUpperCase() : 'AI 연결'}
+          </Text>
+          <Icon name="chevronRight" size={14} color={colors.textSecondary} />
+        </Pressable>
       </View>
 
-      {!aiConnected ? (
-        <Pressable style={styles.banner} onPress={() => onNavigate('settings')}>
-          <Text style={styles.bannerText}>무료 AI 키를 연결하면 실시간 코칭이 시작돼요</Text>
-          <Text style={styles.bannerLink}>연결</Text>
-        </Pressable>
-      ) : null}
-
-      {/* Feed Post 1: Active Trainer Note */}
-      <Card>
-        <View style={styles.postHeader}>
-          <TrainerCharacterArt persona={activePersona} size={38} mood={trainerMood} />
-          <View style={{ flex: 1 }}>
-            <View style={styles.authorRow}>
-              <Text style={styles.postAuthor}>{activePersona.name}</Text>
-              {activePersona.mbti ? (
-                <Text style={styles.mbtiTag}>{activePersona.mbti}</Text>
-              ) : null}
-            </View>
-            <Text style={styles.postSub} numberOfLines={1}>
-              {activePersona.title}
-            </Text>
-          </View>
-          <Pressable
-            onPress={handleRefreshCheer}
-            disabled={cheerLoading}
-            hitSlop={8}
-            style={styles.subtleIconBtn}
-          >
-            <Icon name="refresh" size={18} color={colors.textSecondary} />
+      <Card style={styles.workoutCard}>
+        <View style={styles.workoutHeader}>
+          <Text style={styles.dateText}>오늘 운동 · {formatKoreanDate(todayKey)}</Text>
+          <Pressable style={styles.scheduleLink} onPress={() => onNavigate('schedule')} hitSlop={8}>
+            <Text style={styles.linkText}>일정</Text>
+            <Icon name="chevronRight" size={15} color={colors.primary} />
           </Pressable>
         </View>
 
-        <Text style={styles.postBody}>{cheerText}</Text>
-        {cheerError ? <Text style={styles.errorText}>{cheerError}</Text> : null}
-
-        <View style={styles.postActions}>
-          <Button
-            title="대화하기"
-            size="sm"
-            onPress={() => onNavigate('chat')}
-            style={{ flex: 1 }}
-          />
-          <Button
-            title="한 마디 더"
-            variant="secondary"
-            size="sm"
-            loading={cheerLoading}
-            onPress={handleRefreshCheer}
-            style={{ flex: 1 }}
-          />
+        <View style={styles.weekProgress}>
+          <Text style={styles.weekLabel}>이번 주 {weekCompletedCount} / {state.schedule.weeklyTargetCount}회</Text>
+          <View style={{ flex: 1 }}>
+            <ProgressBar value={weekCompletedCount} max={state.schedule.weeklyTargetCount} color={colors.primary} height={5} />
+          </View>
         </View>
-      </Card>
-
-      {/* Feed Post 2: Today's Workout */}
-      <Card>
-        <SectionHeader
-          title="오늘 운동"
-          subtitle={`이번 주 ${weekCompletedCount} / ${state.schedule.weeklyTargetCount}회`}
-          right={
-            <Pressable onPress={() => onNavigate('schedule')} hitSlop={6}>
-              <Text style={styles.linkText}>일정</Text>
-            </Pressable>
-          }
-        />
-
         {todayPlan || todayLog ? (
           <>
             <View style={styles.workoutHero}>
@@ -263,10 +189,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
                       }
                       style={styles.exerciseChip}
                     >
-                      <Icon name="play" size={10} color={colors.textSecondary} />
-                      <Text style={styles.exerciseChipText}>
-                        {ex.name.split('(')[0].trim()}
-                      </Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.exerciseChipText}>{ex.name.split('(')[0].trim()}</Text>
+                        <Text style={styles.exerciseDetail}>{ex.sets}세트 × {ex.reps}</Text>
+                      </View>
+                      <Icon name="play" size={13} color={colors.primary} />
                     </Pressable>
                   );
                 })}
@@ -303,7 +230,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
         )}
       </Card>
 
-      {/* Feed Post 3: Today's Nutrition */}
+      <Card>
+        <View style={styles.postHeader}>
+          <TrainerCharacterArt persona={activePersona} size={46} mood={trainerMood} />
+          <View style={{ flex: 1 }}>
+            <View style={styles.authorRow}>
+              <Text style={styles.postAuthor}>{activePersona.name}</Text>
+              {activePersona.mbti && <Text style={styles.mbtiTag}>{activePersona.mbti}</Text>}
+            </View>
+            <Text style={styles.postSub} numberOfLines={1}>{activePersona.title}</Text>
+          </View>
+          <Pressable
+            onPress={handleRefreshCheer}
+            disabled={cheerLoading}
+            accessibilityLabel="응원 한마디 더 받기"
+            style={styles.refresh}
+          >
+            {cheerLoading ? <ActivityIndicator color={colors.primary} /> :
+              <Icon name="refresh" size={18} color={colors.textSecondary} />}
+          </Pressable>
+          <Button title="대화하기" variant="secondary" size="sm" onPress={() => onNavigate('chat')} />
+        </View>
+        <Text style={styles.postBody}>{cheerText}</Text>
+        {cheerError ? <Text style={styles.errorText}>{cheerError}</Text> : null}
+      </Card>
+
       <Card>
         <SectionHeader
           title="오늘 식단"
@@ -518,57 +469,38 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.surfaceBorder,
+    paddingVertical: spacing.lg,
   },
-  wordmark: {
-    color: colors.white,
-    fontSize: 22,
-    fontWeight: '700',
-    letterSpacing: -0.7,
+  wordmark: { color: colors.white, fontSize: 23, fontWeight: '800', letterSpacing: -0.8 },
+  workoutCard: {
+    marginHorizontal: spacing.md,
+    backgroundColor: '#111D32',
+    borderWidth: 1,
+    borderColor: '#243956',
+    borderRadius: radii.xl,
   },
-  dateText: {
-    color: colors.textMuted,
-    fontSize: 12,
-    marginTop: 1,
-  },
-  topActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
+  workoutHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  dateText: { color: colors.primary, fontSize: 14, fontWeight: '700' },
+  scheduleLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  weekProgress: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 12 },
+  weekLabel: { color: colors.textSecondary, fontSize: 13 },
   statusBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     backgroundColor: colors.surfaceElevated,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 8,
     borderRadius: radii.full,
   },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
-  statusLabel: { color: colors.textSecondary, fontSize: 11, fontWeight: '600' },
-  iconAction: { padding: 2 },
+  statusLabel: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   mbtiTag: {
     color: colors.primary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 11,
-    backgroundColor: colors.surfaceSheet,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.surfaceBorder,
-  },
-  bannerText: { flex: 1, color: colors.textSecondary, fontSize: 12 },
-  bannerLink: { color: colors.primary, fontSize: 12, fontWeight: '700' },
   postHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -577,15 +509,14 @@ const styles = StyleSheet.create({
   },
   postAuthor: { color: colors.white, fontSize: 14, fontWeight: '700' },
   postSub: { color: colors.textMuted, fontSize: 12, marginTop: 1 },
-  subtleIconBtn: { padding: 4 },
+  refresh: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   postBody: { color: colors.text, fontSize: 15, lineHeight: 22 },
   errorText: { color: colors.warning, fontSize: 12, marginTop: 6, lineHeight: 17 },
-  postActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   linkText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   workoutHero: { marginBottom: spacing.md },
   muscleTitle: {
     color: colors.white,
-    fontSize: 19,
+    fontSize: 22,
     fontWeight: '700',
     letterSpacing: -0.4,
   },
@@ -598,13 +529,14 @@ const styles = StyleSheet.create({
   exerciseChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.full,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    flexBasis: '48%',
+    flexGrow: 1,
+    backgroundColor: '#1C2D48',
+    borderRadius: radii.md,
+    padding: 10,
   },
-  exerciseChipText: { color: colors.text, fontSize: 12, fontWeight: '500' },
+  exerciseChipText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  exerciseDetail: { color: colors.textSecondary, fontSize: 12, marginTop: 4 },
   rowButtons: { flexDirection: 'row', gap: spacing.sm },
   restBox: { paddingVertical: 4 },
   restTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
@@ -614,14 +546,14 @@ const styles = StyleSheet.create({
   macroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   macroLabel: { color: colors.textSecondary, fontSize: 12 },
   macroValue: { color: colors.white, fontSize: 22, fontWeight: '700', letterSpacing: -0.5 },
-  macroTarget: { color: colors.textMuted, fontSize: 11 },
+  macroTarget: { color: colors.textMuted, fontSize: 12 },
   mealTipRow: {
     marginTop: spacing.md,
     paddingTop: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.surfaceBorder,
   },
-  mealTipHead: { color: colors.textMuted, fontSize: 11, fontWeight: '600' },
+  mealTipHead: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
   mealTipText: { color: colors.text, fontSize: 13, marginTop: 3, lineHeight: 19 },
   formSnapshot: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   formExercise: { color: colors.white, fontSize: 15, fontWeight: '600' },
@@ -654,7 +586,7 @@ const styles = StyleSheet.create({
   },
   weeklyStatItem: { flex: 1, alignItems: 'center' },
   weeklyStatVal: { color: colors.white, fontSize: 19, fontWeight: '700', letterSpacing: -0.4 },
-  weeklyStatLbl: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+  weeklyStatLbl: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   weeklyDayStrip: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -671,7 +603,7 @@ const styles = StyleSheet.create({
   },
   weeklyDayDotActive: { backgroundColor: colors.primary },
   weeklyDayDotMeal: { borderWidth: 1.5, borderColor: colors.textSecondary },
-  weeklyDayText: { color: colors.textMuted, fontSize: 11 },
+  weeklyDayText: { color: colors.textMuted, fontSize: 12 },
   weeklySummaryRow: {
     flexDirection: 'row',
     alignItems: 'center',

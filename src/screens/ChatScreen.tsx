@@ -163,6 +163,11 @@ export const ChatScreen: React.FC = () => {
   const [listening, setListening] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const stopListeningRef = useRef<(() => void) | null>(null);
+  const personaById = useMemo(
+    () => new Map(allPersonas.map((p) => [p.id, p])),
+    [allPersonas]
+  );
+
   const speechInputSupported = useMemo(() => isSpeechInputSupported(), []);
 
   useEffect(() => () => stopSpeaking(), []);
@@ -210,11 +215,6 @@ export const ChatScreen: React.FC = () => {
   };
 
   const memories = state.coachMemories ?? [];
-  const personaById = useMemo(
-    () => new Map(allPersonas.map((p) => [p.id, p])),
-    [allPersonas]
-  );
-
   const checkInDoneRef = useRef(false);
   useEffect(() => {
     if (!isHydrated || checkInDoneRef.current) return;
@@ -858,7 +858,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   bubbleUser: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryDark,
     borderBottomRightRadius: 6,
   },
   bubbleBot: {
@@ -946,7 +946,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryDark,
     alignItems: 'center',
     justifyContent: 'center',
   },

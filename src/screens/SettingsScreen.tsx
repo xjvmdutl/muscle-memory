@@ -431,7 +431,7 @@ export const SettingsScreen: React.FC = () => {
         {aiConfig.apiKey ? (
           aiConfig.provider === 'gemini' && !aiConfig.apiKey.startsWith('AIza') ? (
             <Text style={styles.keyWarnText}>
-              Gemini 키는 "AIza"로 시작해야 해요. 키를 지우고 다시 넣어주세요.
+              Gemini 키는 “AIza”로 시작해야 해요. 키를 지우고 다시 넣어주세요.
             </Text>
           ) : (
             <Text style={styles.keyOkText}>

@@ -333,7 +333,7 @@ export const MealsScreen: React.FC = () => {
         <TextInput
           value={description}
           onChangeText={setDescription}
-          placeholder="먹은 음식을 적거나 사진을 올려보세요 (예: 닭가슴살 150g, 현미밥)"
+          placeholder="음식과 양을 적거나 사진을 올려주세요"
           placeholderTextColor={colors.textMuted}
           style={styles.textArea}
           multiline
@@ -368,6 +368,7 @@ export const MealsScreen: React.FC = () => {
                   </View>
                   <Pressable
                     style={styles.removeImgBtn}
+                    accessibilityLabel={slotItem.label + ' 사진 삭제'}
                     onPress={slotItem.clear}
                     hitSlop={6}
                   >
@@ -378,15 +379,17 @@ export const MealsScreen: React.FC = () => {
                 <View style={styles.slotEmptyBox}>
                   <Pressable
                     style={styles.slotEmptyMain}
+                    accessibilityLabel={slotItem.label + ' 촬영'}
                     onPress={() => handlePickPhoto(slotItem.key, true)}
                   >
-                    <Icon name="camera" size={20} color={colors.textSecondary} />
+                    <Icon name="camera" size={22} color={colors.primary} />
                     <Text style={styles.slotEmptyTitle}>{slotItem.label}</Text>
                     <Text style={styles.slotEmptySub}>{slotItem.sub}</Text>
                   </Pressable>
                   <View style={styles.slotMiniActions}>
                     <Pressable
                       style={styles.slotMiniBtn}
+                      accessibilityLabel={slotItem.label + ' 촬영'}
                       onPress={() => handlePickPhoto(slotItem.key, true)}
                     >
                       <Text style={styles.slotMiniText}>촬영</Text>
@@ -394,6 +397,7 @@ export const MealsScreen: React.FC = () => {
                     <View style={styles.slotMiniDivider} />
                     <Pressable
                       style={styles.slotMiniBtn}
+                      accessibilityLabel={slotItem.label + ' 앨범'}
                       onPress={() => handlePickPhoto(slotItem.key, false)}
                     >
                       <Text style={styles.slotMiniText}>앨범</Text>
@@ -567,14 +571,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dateTitle: { color: colors.white, fontSize: 16, fontWeight: '700' },
-  dateSub: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+  dateSub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   linkText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   macroGrid: { flexDirection: 'row', gap: spacing.lg },
   macroCol: { flex: 1, gap: 5 },
   macroVal: { color: colors.white, fontSize: 22, fontWeight: '700', letterSpacing: -0.5 },
   macroSubVal: { color: colors.text, fontSize: 15, fontWeight: '600' },
   macroTarget: { color: colors.textMuted, fontSize: 12, fontWeight: '400' },
-  macroName: { color: colors.textMuted, fontSize: 11 },
+  macroName: { color: colors.textMuted, fontSize: 12 },
   callout: {
     marginTop: spacing.md,
     backgroundColor: colors.surfaceElevated,
@@ -611,6 +615,8 @@ const styles = StyleSheet.create({
   photoSlotsRow: { flexDirection: 'row', gap: 8, marginTop: spacing.sm },
   photoSlotCard: { flex: 1 },
   slotEmptyBox: {
+    borderColor: colors.surfaceBorder,
+    borderWidth: 1,
     backgroundColor: colors.surfaceElevated,
     borderRadius: radii.md,
     overflow: 'hidden',
@@ -622,7 +628,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   slotEmptyTitle: { color: colors.white, fontSize: 13, fontWeight: '600', marginTop: 2 },
-  slotEmptySub: { color: colors.textMuted, fontSize: 11 },
+  slotEmptySub: { color: colors.textMuted, fontSize: 12 },
   slotMiniActions: {
     flexDirection: 'row',
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -630,16 +636,17 @@ const styles = StyleSheet.create({
   },
   slotMiniBtn: {
     flex: 1,
-    paddingVertical: 8,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
   },
   slotMiniDivider: {
     width: StyleSheet.hairlineWidth,
     backgroundColor: colors.surfaceBorder,
   },
-  slotMiniText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  slotMiniText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   slotPreviewWrap: { position: 'relative', borderRadius: radii.md, overflow: 'hidden' },
-  slotPreviewImg: { width: '100%', height: 132, borderRadius: radii.md },
+  slotPreviewImg: { width: '100%', height: 146, borderRadius: radii.md },
   slotTag: {
     position: 'absolute',
     bottom: 8,
@@ -654,9 +661,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 8,
     right: 8,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: 'rgba(0,0,0,0.72)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -690,7 +697,7 @@ const styles = StyleSheet.create({
   },
   patternCell: { flex: 1, alignItems: 'center', gap: 2 },
   patternTime: { color: colors.white, fontSize: 16, fontWeight: '700' },
-  patternSlot: { color: colors.textMuted, fontSize: 11 },
+  patternSlot: { color: colors.textMuted, fontSize: 12 },
   reminderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -699,5 +706,5 @@ const styles = StyleSheet.create({
   },
   reminderTitle: { color: colors.text, fontSize: 14, fontWeight: '600' },
   reminderSub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-  reminderMsg: { color: colors.primary, fontSize: 11, marginTop: 6, lineHeight: 16 },
+  reminderMsg: { color: colors.primary, fontSize: 12, marginTop: 6, lineHeight: 16 },
 });
